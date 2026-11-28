@@ -1,25 +1,53 @@
 {
   "productName": "meView",
   "appId": "com.royalbingbong.meview",
-  "files": "!src/**",  
-  "mac" : {
-    "publish": ["github"],
-    "target": ["dmg", "zip"],
+  "directories": {
+    "app": "app",
+    "output": "dist"
+  },
+  "files": [
+    "**/*",
+    "!src/**"
+  ],
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "iShyboy",
+      "repo": "meView"
+    }
+  ],
+  "mac": {
+    "target": [
+      "dmg",
+      "zip"
+    ],
     "category": "public.app-category.photography",
     "icon": "app/assets/mac.icns"
   },
   "win": {
-    "publish": ["github"],
-    "target": ["nsis", "zip"],
-    "icon": "app/assets/icon.ico"
+    "target": [
+      "nsis",
+      "portable",
+      "zip"
+    ],
+    "icon": "app/assets/icon.ico",
+    "artifactName": "${productName}-${version}-win-${arch}.${ext}"
   },
   "nsis": {
     "artifactName": "${productName}-setup-${version}.${ext}"
-  }, 
+  },
   "linux": {
-    "publish": ["github"],
-    "target": ["AppImage", "deb", "7z", "zip"],
-    "category": "Viewer",
-    "icon": "app/assets/linux.iconset"
+    "target": [
+      "AppImage",
+      "deb",
+      "tar.gz"
+    ],
+    "category": "Graphics",
+    "icon": "app/assets/linux.iconset",
+    "artifactName": "${productName}-${version}-linux-${arch}.${ext}",
+    "maintainer": "David Koch <david-k@mail.de>"
+  },
+  "portable": {
+    "artifactName": "${productName}-${version}-win-${arch}-portable.${ext}"
   }
 }

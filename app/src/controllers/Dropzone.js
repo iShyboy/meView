@@ -1,4 +1,5 @@
 import { EventEmitter } from "events"
+import { webUtils } from "electron"
 
 export default class Dropzone extends EventEmitter {
   constructor() {
@@ -46,7 +47,10 @@ export default class Dropzone extends EventEmitter {
       e.preventDefault()
       this.hide()
       let file = e.dataTransfer.files[0]
-      this.emit("drop", file, e.shiftKey)
+      if (!file) {
+        return false
+      }
+      this.emit("drop", webUtils.getPathForFile(file), e.shiftKey)
       return false
     }
   }

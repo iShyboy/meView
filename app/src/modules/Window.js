@@ -1,7 +1,8 @@
 import { EventEmitter } from "events"
 import { existsSync, mkdirSync } from "fs"
 import { join } from "path"
-import { shell, remote, ipcRenderer } from "electron"
+import { shell, ipcRenderer } from "electron"
+const remote = require("@electron/remote")
 
 import { repository, bugs } from "../../package.json"
 import Locale from "./Locale.js"
@@ -218,8 +219,8 @@ class Window extends EventEmitter {
       }
     }
 
-    dialog.showOpenDialog(options, (files) => {
-      if (files) {
+    dialog.showOpenDialog(this.currentWindow, options).then(({ canceled, filePaths: files }) => {
+      if (!canceled && files && files.length) {
         if (UserSettings.savePath) {
           UserSettings.lastSearchPath = files[0]
         }
@@ -242,8 +243,8 @@ class Window extends EventEmitter {
         noLink: true,
         title: Locale.__("Reset to default settings"),
         message
-      },
-      (response) => {
+      }
+    ).then(({ response }) => {
         if (response === 0) {
           if (UserSettings.windowsContextMenuInstalled) {
             win32.windowsUninstallContextMenu().then(() => {
@@ -255,8 +256,7 @@ class Window extends EventEmitter {
             this.reload()
           }
         }
-      }
-    )
+      })
   }
 
   /**
@@ -274,13 +274,18 @@ class Window extends EventEmitter {
     let height = 380
     let options = {
       parent: this.currentWindow,
-      model: true,
+      modal: true,
       icon: join(__dirname, "..", "..", "assets/icon.png"),
       width,
       height,
       fullscreenable: false,
       resizable: false,
-      show: false
+      show: false,
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false,
+        sandbox: false
+      }
     }
     if(process.platform !== "darwin") {
       let [vwidth, vheight] = this.currentWindow.getSize()
@@ -308,8 +313,7 @@ class Window extends EventEmitter {
       }
     }
 
-    let page = join("file://", __dirname, "..", "..", "tree.html")
-    this.selectFolderWindow.loadURL(page)
+    this.selectFolderWindow.loadFile(join(__dirname, "..", "..", "tree.html"))
 
     this.selectFolderWindow.webContents.on("did-finish-load", () => {
       this.selectFolderWindow.webContents.send("cwd", root)
@@ -384,11 +388,11 @@ class Window extends EventEmitter {
   }
 
   openInDefaultViewer() {
-    shell.openItem(Viewer.currentFilepath)
+    shell.openPath(Viewer.currentFilepath)
   }
 
   openAppdata() {
-    shell.openItem(app.getPath("userData"))
+    shell.openPath(app.getPath("userData"))
   }
 
   openUserthemes() {
@@ -396,7 +400,7 @@ class Window extends EventEmitter {
     if (!existsSync(p)) {
       mkdirSync(p)
     }
-    shell.openItem(p)
+    shell.openPath(p)
   }
 
   openSettings() {

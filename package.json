@@ -2,15 +2,15 @@
   "name": "meview",
   "description": "Image/Video viewer for typical web media formats. Also supports zip-archives.",
   "main": "app/js/main.js",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/RoyalBingBong/meView"
+    "url": "https://github.com/iShyboy/meView"
   },
   "bugs": {
-    "url": "https://github.com/RoyalBingBong/meView/issues"
+    "url": "https://github.com/iShyboy/meView/issues"
   },
-  "homepage": "https://github.com/RoyalBingBong/meView#readme",
+  "homepage": "https://github.com/iShyboy/meView#readme",
   "scripts": {
     "postinstall": "electron-builder install-app-deps",
     "start": "electron .",
@@ -19,24 +19,24 @@
     "debug": "cross-env ELECTRON_ENV=development npm run start",
     "babel": "npm run clean && babel -d app/js/ app/src/",
     "babel:w": "npm run clean && babel -w -d app/js/ app/src/",
-    "prebabel:prod*": "npm run clean",
-    "babel:prod": "cross-env BABEL_ENV=production babel -d app/js app/src/",
-    "build:win": "npm run babel && npm run clean:dist && build -w",
-    "build:mac": "npm run babel && npm run clean:dist && build -m",
-    "build:linux": "npm run babel && npm run clean:dist && build -l",
-    "debugbuild:win": "npm run clean && npm run clean:dist && npm run babel && build -w --dir",
-    "release": "npm run babel"
+    "babel:prod": "npm run clean && cross-env BABEL_ENV=production babel -d app/js app/src/",
+    "build:win": "npm run babel:prod && npm run clean:dist && electron-builder --win --x64 --arm64",
+    "build:mac": "npm run babel:prod && npm run clean:dist && electron-builder --mac --x64 --arm64",
+    "build:linux": "npm run babel:prod && npm run clean:dist && electron-builder --linux --x64 --arm64",
+    "build:arm": "npm run babel:prod && npm run clean:dist && electron-builder --linux --arm64 && electron-builder --win --arm64",
+    "release": "npm run babel:prod && npm run clean:dist && electron-builder --win --x64 --arm64 && electron-builder --linux --arm64"
   },
   "keywords": [],
   "author": "David Koch <david-k@mail.de>",
   "license": "ISC",
   "devDependencies": {
-    "babel-cli": "^6.26.0",
-    "babel-plugin-transform-es2015-modules-commonjs": "^6.26.0",
-    "babel-plugin-transform-remove-console": "^6.9.0",
-    "cross-env": "^5.1.3",
-    "electron": "^1.8.6",
-    "electron-builder": "^20.11.1",
-    "rimraf": "^2.6.2"
+    "@babel/cli": "^7.29.7",
+    "@babel/core": "^7.29.16",
+    "@babel/plugin-transform-modules-commonjs": "^7.29.16",
+    "babel-plugin-transform-remove-console": "^6.9.4",
+    "cross-env": "^10.1.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "rimraf": "^6.1.4"
   }
 }

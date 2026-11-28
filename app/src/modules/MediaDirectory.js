@@ -1,8 +1,8 @@
 import { readdir, readFile } from "fs"
 import { join, relative, basename } from "path"
 
-import mime from "mime"
-import Zip from "node-zip"
+import mime from "mime-types"
+import AdmZip from "adm-zip"
 import recursive from "recursive-readdir"
 import naturalCompare from "natural-compare-lite"
 
@@ -51,7 +51,7 @@ export const MediaDirectory = {
       } else {
         readdir(directory, (err, files) => {
           if (err) {
-            reject(err)
+            return reject(err)
           }
           files = helper.filterFiles(files)
           files.forEach((file) => {
@@ -89,16 +89,22 @@ export const MediaDirectory = {
       let list = []
       readFile(zipfile, (err, fd) => {
         if (err) {
-          reject(err)
+          return reject(err)
         }
-        let unzipper = new Zip(fd)
-        for (let file in unzipper.files) {
-          if (helper.supportedFileFormat(file)) {
+        let entries
+        try {
+          entries = new AdmZip(fd).getEntries()
+        } catch (zipErr) {
+          return reject(zipErr)
+        }
+        for (let entry of entries) {
+          let file = entry.entryName
+          if (!entry.isDirectory && helper.supportedFileFormat(file)) {
             let mimetype = mime.lookup(file)
-            let buf = Buffer.from(unzipper.files[file]._data.getContent())
+            let buf = entry.getData()
             list.push({
               name: file,
-              path: `data:${mimetype};base64, ${buf.toString("base64")}`,
+              path: `data:${mimetype};base64,${buf.toString("base64")}`,
               mimetype
             })
           }
