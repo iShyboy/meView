@@ -1,6 +1,6 @@
 import UserSettings from "./modules/UserSettings.js"
 import { supportedMIMETypes } from "../config.json"
-import mime from "mime"
+import mime from "mime-types"
 
 export function errorElement(obj) {
   let errElem = document.createElement("pre")
@@ -59,7 +59,7 @@ export function isArchive(filepath) {
  * @return {String}     MIMEType
  */
 export function getMIMEType(file) {
-  return mime.lookup(file)
+  return mime.lookup(file) || "application/octet-stream"
 }
 
 export function isSupportedMIMEType(mimetype) {

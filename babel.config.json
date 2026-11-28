@@ -1,0 +1,9 @@
+{
+  "plugins": ["@babel/plugin-transform-modules-commonjs"],
+  "env": {
+    "production": {
+      "plugins": ["transform-remove-console"],
+      "comments": false
+    }
+  }
+}

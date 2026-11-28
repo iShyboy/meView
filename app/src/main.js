@@ -2,25 +2,29 @@ import { app, ipcMain, BrowserWindow, Menu } from "electron"
 import { join, isAbsolute } from "path"
 import url from "url"
 
-import commander from "commander"
-import settings from "electron-settings"
+import { Command } from "commander"
 import { autoUpdater } from "electron-updater"
+import * as remoteMain from "@electron/remote/main"
+
+import settings from "./modules/Settings.js"
 
 import { defaultSettings } from "../config.json"
 import { isEnvDeveloper } from "./helper.js"
 import * as pkg from "../package.json"
 
-// Workaround to make commander work with Electron properly
+remoteMain.initialize()
 
-let execPath = process.execPath.toLowerCase()
-if (execPath.endsWith(pkg.name) || execPath.endsWith(pkg.name + ".exe")) {
-  let exe = process.argv.shift()
-  process.argv.unshift("")
-  process.argv.unshift(exe)
-}
+// enable @electron/remote for every window (main window + folder selector)
+app.on("browser-window-created", (event, win) => {
+  remoteMain.enable(win.webContents)
+})
 
-commander
+const program = new Command()
+program
+  .name("meView")
   .version(pkg.version)
+  .allowUnknownOption()
+  .allowExcessArguments()
   .usage("<file or folder ...> [options] ")
   .option("-f, --fullscreen", "open meView in fullscreen mode")
   .option("-r, --recursive", "opens all files in a folder and is sub-folders")
@@ -29,12 +33,15 @@ commander
     "start slideshow with **timer** seconds between each image (defaults to 7)",
     parseInt
   )
-commander.on("--help", () => {
-  app.quit()
-})
-
-// console.log(process.argv)
-commander.parse(process.argv)
+// Chromium/Electron switches (e.g. --no-sandbox, --inspect=0) end up in argv too.
+// Commander would treat everything after the first unknown option as unknown,
+// so drop those switches before parsing.
+const knownOptions = /^(-[frshV]+|--(fullscreen|recursive|slideshow|help|version))(=.*)?$/
+const userArgs = process.argv
+  .slice(process.defaultApp ? 2 : 1)
+  .filter((arg) => !arg.startsWith("-") || knownOptions.test(arg))
+program.parse(userArgs, { from: "user" })
+const commander = Object.assign({ args: program.args }, program.opts())
 // console.log('=====================')
 // console.log('fullscreen: %j', commander.fullscreen)
 // console.log('slideshow: %j', commander.slideshow)
@@ -103,7 +110,12 @@ app.on("ready", () => {
       "assets",
       `${process.platform === "win32" ? "icon.ico" : "icon.png"}`
     ),
-    show: false
+    show: false,
+    webPreferences: {
+      nodeIntegration: true,
+      contextIsolation: false,
+      sandbox: false
+    }
   })
   // otherwise app will initiate with default menu, and then changes to the custom one
   Menu.setApplicationMenu(null)

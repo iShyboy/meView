@@ -26,9 +26,9 @@ class Viewer {
   }
 
   _initDropzoneListener() {
-    this.dropzone.on("drop", (file, recursive) => {
+    this.dropzone.on("drop", (filepath, recursive) => {
       console.log("drop")
-      this.open(file.path, recursive)
+      this.open(filepath, recursive)
     })
   }
 

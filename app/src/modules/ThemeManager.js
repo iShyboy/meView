@@ -1,7 +1,7 @@
 import { join, basename } from "path"
 import { readdirSync } from "fs"
 
-import { remote } from "electron"
+const remote = require("@electron/remote")
 
 import UserSettings from "./UserSettings.js"
 

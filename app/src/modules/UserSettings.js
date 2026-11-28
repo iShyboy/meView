@@ -1,6 +1,6 @@
 import { EventEmitter } from "events"
 
-import settings from "electron-settings"
+import settings from "./Settings.js"
 
 import { isEnvDeveloper } from "../helper.js"
 import { defaultSettings } from "../../config.json"

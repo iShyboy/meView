@@ -1,4 +1,5 @@
-import { remote, ipcRenderer } from "electron"
+import { ipcRenderer } from "electron"
+const remote = require("@electron/remote")
 
 import { DirectoryTraverser } from "./modules/DirectoryTraverser.js"
 import ThemeManager from "./modules/ThemeManager.js"
