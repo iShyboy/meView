@@ -14,6 +14,7 @@ import * as win32 from "./Win32.js"
 import About from "../controllers/About.js"
 import AppMenu from "../controllers/AppMenu.js"
 import IdleTimer from "../controllers/IdleTimer.js"
+import MouseActions from "../controllers/MouseActions.js"
 import Language from "../controllers/Language.js"
 import SettingsDialog from "../controllers/SettingsDialog.js"
 import Statusbar from "../controllers/Statusbar.js"
@@ -102,6 +103,9 @@ class Window extends EventEmitter {
       showInFileBrowser: () => this.showInFileBrowser(),
       openDefaultViewer: () => this.openInDefaultViewer(),
       settings: () => this.openSettings(),
+      // from a mouse button: at the pointer; from a key: below the ☰ button
+      menu: (e) =>
+        e && Number.isFinite(e.clientX) ? this.appmenu.popup(e.clientX, e.clientY) : this.openMenuFromButton(),
       minimize: () => this.currentWindow.minimize(),
       closeWindow: () => this.closeApp(),
       quit: () => this.closeApp(),
@@ -147,10 +151,9 @@ class Window extends EventEmitter {
       })
     })
 
-    // right click on the picture opens the same menu as ☰
-    document.getElementById("mainview").addEventListener("contextmenu", (e) => {
-      e.preventDefault()
-      this.appmenu.popup(e.clientX, e.clientY)
+    // clicks and the wheel over the picture: Settings > Mouse
+    this.mouse = new MouseActions(this.actions, {
+      isBlocked: () => this.settings.visible || this.about.visible
     })
 
     this.titlebar.on("togglepanel", () => Viewer.sidepanel.toggle())
@@ -165,7 +168,6 @@ class Window extends EventEmitter {
       }
       this.titlebar.setTitle({ folder, file: mediafile.basename, position: `[${index + 1}/${total}]` })
     })
-    Viewer.on("dblclick", () => this.setFullscreen())
     Viewer.on("fullscreen", (state) => this.setFullscreen(state))
     Viewer.on("selectfolder", () => this.showFolderSelector())
     Viewer.on("slideshow", () => this.appmenu.reload())

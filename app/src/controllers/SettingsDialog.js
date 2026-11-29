@@ -3,6 +3,7 @@ import { ipcRenderer } from "electron"
 
 import Keymap, { ACTIONS, shortcutFromEvent, actionIsDefault, resetActionBindings } from "../modules/Keymap.js"
 import Locale from "../modules/Locale.js"
+import Mousemap, { MOUSE_BUTTONS } from "../modules/Mousemap.js"
 import Theme from "../modules/Theme.js"
 import UserSettings from "../modules/UserSettings.js"
 import * as Win32 from "../modules/Win32.js"
@@ -89,6 +90,7 @@ export default class SettingsDialog extends EventEmitter {
       { id: "slideshow", icon: "fa-play-circle-o", label: "Slideshow", render: () => this.renderSlideshow() },
       { id: "archives", icon: "fa-file-archive-o", label: "Archives", render: () => this.renderArchives() },
       { id: "keyboard", icon: "fa-keyboard-o", label: "Keyboard", render: () => this.renderKeyboard() },
+      { id: "mouse", icon: "fa-hand-pointer-o", label: "Mouse", render: () => this.renderMouse() },
       { id: "contextmenu", icon: "fa-mouse-pointer", label: "Context Menu", render: () => this.renderContextMenu() },
       { id: "advanced", icon: "fa-wrench", label: "Advanced", render: () => this.renderAdvanced() }
     ]
@@ -519,6 +521,88 @@ export default class SettingsDialog extends EventEmitter {
   }
 
   /* ---------- keyboard ---------- */
+
+  /** <select> of every action, grouped like in the Keyboard tab */
+  _actionSelect(selected, { placeholder, disabled, label } = {}) {
+    let groups = new Map()
+    for (let a of ACTIONS) {
+      if (!groups.has(a.group)) {
+        groups.set(a.group, [])
+      }
+      groups.get(a.group).push(a)
+    }
+    return h(
+      "select",
+      { "aria-label": label || t("Action"), disabled },
+      placeholder ? h("option", { value: "", text: t(placeholder) }) : null,
+      [...groups.entries()].map(([group, actions]) =>
+        h(
+          "optgroup",
+          { label: t(group) },
+          actions.map((a) => {
+            let o = h("option", { value: a.id, text: t(a.label) })
+            o.selected = a.id === selected
+            return o
+          })
+        )
+      )
+    )
+  }
+
+  renderMouse() {
+    let rowFor = (button) => {
+      let cfg = Mousemap.get(button.id)
+      let id = uid()
+      let input = h("input", { type: "checkbox", id, role: "switch" })
+      input.checked = cfg.enabled
+      let select = null
+      if (!button.toggleOnly) {
+        select = this._actionSelect(cfg.action, { disabled: !cfg.enabled, label: t(button.label) })
+        select.classList.add("mouse-action")
+        select.addEventListener("change", () => {
+          Mousemap.set(button.id, { action: select.value })
+          this.render()
+        })
+      }
+      input.addEventListener("change", () => {
+        Mousemap.set(button.id, { enabled: input.checked })
+        this.render()
+      })
+      let toggle = h("span", { class: "switch" }, input, h("span", { class: "track", "aria-hidden": "true" }))
+      return this.row({ label: t(button.label), control: [select, toggle], sub: !!button.sub, labelFor: id })
+    }
+    let rows = (ids) => MOUSE_BUTTONS.filter((b) => ids.includes(b.id)).map(rowFor)
+    return [
+      h("p", { class: "sd-note", text: t("hint.mouse") }),
+      this.group(null, rows(["left", "leftDouble", "sideClick", "middle", "right"])),
+      this.group(null, rows(["back", "forward"])),
+      this.group(
+        null,
+        rows(["wheelUp", "wheelDown"]),
+        this.switchRow("Scroll a picture bigger than the window before turning the page", null, {
+          value: Mousemap.scrollFirst,
+          hint: "hint.scrollfirst",
+          onChange: (v) => {
+            Mousemap.scrollFirst = v
+          }
+        }),
+        this.row({ label: t("Ctrl + mouse wheel"), control: h("span", { class: "unit", text: t("Zoom In") + " / " + t("Zoom Out") }) })
+      ),
+      h(
+        "div",
+        { class: "sd-row", style: "padding-left:0" },
+        h("button", {
+          type: "button",
+          class: "btn",
+          text: t("Restore default mouse actions"),
+          onclick: () => {
+            Mousemap.reset()
+            this.render()
+          }
+        })
+      )
+    ]
+  }
 
   _commitKeyboard() {
     Keymap.save(this.kbRows.filter((r) => r.key && r.action))

@@ -128,7 +128,9 @@
 		"theme": "System folgt dem Hell/Dunkel-Modus und der Akzentfarbe Ihres Computers.",
 		"windowsonly": "Nur unter Windows verfügbar.",
 		"zoom": "Zoomen ändert nur das Bild, nie die Größe der Oberfläche. Strg + Mausrad zoomt an der Mausposition; ein vergrößertes Bild lässt sich mit der Maus verschieben.",
-		"viewmode": "An Breite anpassen eignet sich für Comics: hohe Seiten füllen die Breite und lassen sich mit W/S oder dem Mausrad scrollen."
+		"viewmode": "An Breite anpassen eignet sich für Comics: hohe Seiten füllen die Breite und lassen sich mit W/S oder dem Mausrad scrollen.",
+		"mouse": "Legen Sie fest, was die Maustasten und das Mausrad über dem Bild tun. Es stehen dieselben Aktionen wie bei den Tastenkürzeln zur Wahl.",
+		"scrollfirst": "Bei „An Breite anpassen“ oder vergrößert scrollt das Mausrad zuerst die Seite und blättert erst am oberen oder unteren Rand."
 	},
 	"kb": {
 		"conflict": "%s ist belegt mit: %s. Wählen Sie die Aktion:"
@@ -205,5 +207,19 @@
 	"Fit Width": "An Breite anpassen",
 	"Fit Height": "An Höhe anpassen",
 	"Original Size": "Originalgröße",
-	"Default view": "Standardansicht"
+	"Default view": "Standardansicht",
+	"Mouse": "Maus",
+	"Left button": "Linke Taste",
+	"Left button double-click": "Doppelklick links",
+	"Turn page when the left or right side of the picture is clicked": "Blättern beim Klick auf die linke oder rechte Bildseite",
+	"Middle button": "Mittlere Taste",
+	"Right button": "Rechte Taste",
+	"Back button (X1)": "Zurück-Taste (X1)",
+	"Forward button (X2)": "Vorwärts-Taste (X2)",
+	"Mouse wheel up": "Mausrad nach oben",
+	"Mouse wheel down": "Mausrad nach unten",
+	"Show Menu": "Menü anzeigen",
+	"Scroll a picture bigger than the window before turning the page": "Ein Bild, das größer als das Fenster ist, erst scrollen, dann blättern",
+	"Ctrl + mouse wheel": "Strg + Mausrad",
+	"Restore default mouse actions": "Standard-Mausaktionen wiederherstellen"
 }

@@ -30,7 +30,8 @@ const MODE_LABELS = { fit: "Fit to Window", width: "Fit Width", height: "Fit Hei
  * never the interface: the picture gets an explicit size and the viewer
  * scrolls; drag with the mouse to pan.
  *
- * Events: "zoom" (label), "dblclick"
+ * Events: "zoom" (label)
+ * (clicks and the wheel without Ctrl are handled by MouseActions)
  */
 export default class View extends EventEmitter {
   constructor() {
@@ -47,14 +48,6 @@ export default class View extends EventEmitter {
   }
 
   _initEventListeners() {
-    this.view.addEventListener("dblclick", (e) => {
-      // double-clicking the video controls shouldn't go fullscreen
-      if (e.target.tagName === "VIDEO" && e.offsetY > e.target.clientHeight - 48) {
-        return
-      }
-      this.emit("dblclick")
-    })
-
     // Ctrl + wheel zooms at the mouse position (non-passive to stop the page zoom)
     this.view.addEventListener(
       "wheel",
