@@ -235,6 +235,11 @@ class UserSettings extends EventEmitter {
     return settings.getSync("viewer.enlargeSmall") !== false
   }
 
+  get viewMode() {
+    let mode = settings.getSync("viewer.mode")
+    return ["fit", "width", "height", "original"].includes(mode) ? mode : "fit"
+  }
+
   get resetZoom() {
     return settings.getSync("viewer.resetZoom") !== false
   }
@@ -245,6 +250,14 @@ class UserSettings extends EventEmitter {
 
   set keyboardBindings(bindings) {
     this.set("keyboard.bindings", bindings)
+  }
+
+  get keyboardOverrides() {
+    return settings.getSync("keyboard.overrides")
+  }
+
+  set keyboardOverrides(overrides) {
+    this.set("keyboard.overrides", overrides)
   }
 
   get locale() {

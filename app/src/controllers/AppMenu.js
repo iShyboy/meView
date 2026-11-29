@@ -83,8 +83,14 @@ export default class AppMenu {
       this._submenu("View", [
         this._item("Zoom In", "zoomIn", { enabled: opened }),
         this._item("Zoom Out", "zoomOut", { enabled: opened }),
-        this._item("Fit to Window", "zoomFit", { enabled: opened }),
-        this._item("Actual Size", "zoomActual", { enabled: opened }),
+        this._item("Fit to Window", "zoomFit", { enabled: opened, type: "radio", checked: state.viewMode === "fit" }),
+        this._item("Fit Width", "fitWidth", { enabled: opened, type: "radio", checked: state.viewMode === "width" }),
+        this._item("Fit Height", "fitHeight", { enabled: opened, type: "radio", checked: state.viewMode === "height" }),
+        this._item("Original Size", "zoomActual", {
+          enabled: opened,
+          type: "radio",
+          checked: state.viewMode === "original"
+        }),
         this._separator(),
         this._item("Thumbnail Panel", "toggleSidepanel", { type: "checkbox", checked: state.sidepanel }),
         this._item("Toggle Fullscreen", "toggleFullscreen")

@@ -7,6 +7,9 @@
  *
  * Several bindings may use the same key; only the first enabled one runs, and
  * the Keyboard settings show the conflict so the user can choose.
+ *
+ * Only the changes to the defaults are saved ("keyboard.overrides"), so
+ * shortcuts added to the defaults in a later version still show up.
  */
 import { EventEmitter } from "events"
 
@@ -29,7 +32,9 @@ export const ACTIONS = [
   { id: "zoomIn", label: "Zoom In", group: "View", repeat: true },
   { id: "zoomOut", label: "Zoom Out", group: "View", repeat: true },
   { id: "zoomFit", label: "Fit to Window", group: "View" },
-  { id: "zoomActual", label: "Actual Size", group: "View" },
+  { id: "fitWidth", label: "Fit Width", group: "View" },
+  { id: "fitHeight", label: "Fit Height", group: "View" },
+  { id: "zoomActual", label: "Original Size", group: "View" },
   { id: "toggleSidepanel", label: "Show/Hide Thumbnail Panel", group: "View" },
   { id: "toggleFullscreen", label: "Toggle Fullscreen", group: "View" },
   { id: "playPause", label: "Play/Pause", group: "Video" },
@@ -52,9 +57,8 @@ const ACTION_BY_ID = new Map(ACTIONS.map((a) => [a.id, a]))
 
 /**
  * Defaults. The Honeyview shortcuts come first, so they win any conflict;
- * the classic meView shortcuts follow. "S" was Shuffle in meView and is Scroll
- * Down in Honeyview: Shuffle starts disabled and can be switched back in the
- * Keyboard settings.
+ * the classic meView shortcuts follow. meView's "S" (Shuffle) and "R"
+ * (Random) moved to Ctrl + S and Ctrl + R, since S is Scroll Down in Honeyview.
  */
 export const DEFAULT_BINDINGS = [
   // Honeyview
@@ -73,6 +77,8 @@ export const DEFAULT_BINDINGS = [
   { key: "Ctrl + -", action: "zoomOut" },
   { key: "Ctrl + 0", action: "zoomFit" },
   { key: "Ctrl + 1", action: "zoomActual" },
+  { key: "Ctrl + 2", action: "fitWidth" },
+  { key: "Ctrl + 3", action: "fitHeight" },
   { key: "T", action: "toggleSidepanel" },
   { key: "Page Down", action: "next" },
   { key: "Page Up", action: "previous" },
@@ -87,8 +93,8 @@ export const DEFAULT_BINDINGS = [
   { key: "Left", action: "previous" },
   { key: "Home", action: "first" },
   { key: "End", action: "last" },
-  { key: "S", action: "shuffle", enabled: false },
-  { key: "R", action: "random" },
+  { key: "Ctrl + S", action: "shuffle" },
+  { key: "Ctrl + R", action: "random" },
   { key: "Space", action: "playPause" },
   { key: "Shift + Right", action: "forward" },
   { key: "Shift + Left", action: "rewind" },
@@ -197,7 +203,6 @@ export function splitShortcut(shortcut) {
 }
 
 const ACCEL_KEYS = {
-  "+": "Plus",
   "Num +": "numadd",
   "Num -": "numsub",
   "Num *": "nummult",
@@ -220,6 +225,74 @@ export function toAccelerator(shortcut) {
   let m = /^Num (\d)$/.exec(key)
   key = m ? `num${m[1]}` : ACCEL_KEYS[key] || key
   return [...parts, key].join("+")
+}
+
+const keyOf = (b) => `${b.key}\u0001${b.action}`
+
+/** Is this binding exactly as in the defaults? */
+export function isDefaultBinding(b) {
+  return DEFAULT_BINDINGS.some((d) => d.key === b.key && d.action === b.action && d.enabled === (b.enabled !== false))
+}
+
+/** Is the list of bindings of this action the same as the defaults? */
+export function actionIsDefault(action, bindings) {
+  let mine = bindings.filter((b) => b.action === action && b.key)
+  let defaults = DEFAULT_BINDINGS.filter((d) => d.action === action)
+  return mine.length === defaults.length && mine.every(isDefaultBinding)
+}
+
+/** The bindings of an action restored to the defaults, the others kept */
+export function resetActionBindings(action, bindings) {
+  let out = bindings.filter((b) => b.action !== action)
+  for (let d of DEFAULT_BINDINGS.filter((x) => x.action === action)) {
+    out.push({ ...d })
+  }
+  return out
+}
+
+/** Full list -> what differs from the defaults */
+export function toOverrides(list) {
+  let byKey = new Map(list.map((b) => [keyOf(b), b]))
+  let defaults = {}
+  for (let d of DEFAULT_BINDINGS) {
+    let b = byKey.get(keyOf(d))
+    if (!b) {
+      defaults[keyOf(d)] = { removed: true }
+    } else if (b.enabled !== d.enabled) {
+      defaults[keyOf(d)] = { enabled: b.enabled }
+    }
+  }
+  let defaultKeys = new Set(DEFAULT_BINDINGS.map(keyOf))
+  let seen = new Set()
+  let custom = []
+  for (let b of list) {
+    let k = keyOf(b)
+    if (!defaultKeys.has(k) && !seen.has(k)) {
+      seen.add(k)
+      custom.push({ key: b.key, action: b.action, enabled: b.enabled })
+    }
+  }
+  return { defaults, custom }
+}
+
+/** Saved overrides -> full list: the defaults (changed/removed), then the user's own */
+export function fromOverrides(overrides) {
+  let ov = overrides && typeof overrides === "object" ? overrides : {}
+  let changed = ov.defaults && typeof ov.defaults === "object" ? ov.defaults : {}
+  let list = []
+  for (let d of DEFAULT_BINDINGS) {
+    let o = changed[keyOf(d)]
+    if (o && o.removed) {
+      continue
+    }
+    list.push({ ...d, enabled: o && typeof o.enabled === "boolean" ? o.enabled : d.enabled })
+  }
+  for (let b of sanitize(ov.custom) || []) {
+    if (!list.some((x) => keyOf(x) === keyOf(b))) {
+      list.push(b)
+    }
+  }
+  return list
 }
 
 function sanitize(list) {
@@ -249,7 +322,13 @@ class Keymap extends EventEmitter {
   }
 
   _load() {
-    this.bindings = sanitize(UserSettings.keyboardBindings) || DEFAULT_BINDINGS.map((b) => ({ ...b }))
+    let old = sanitize(UserSettings.keyboardBindings)
+    if (old) {
+      // a full list saved by an earlier test build: keep it, as overrides
+      UserSettings.keyboardOverrides = toOverrides(old)
+      UserSettings.keyboardBindings = undefined
+    }
+    this.bindings = fromOverrides(UserSettings.keyboardOverrides)
   }
 
   /** @param {Object<string, Function>} handlers action id -> function */
@@ -278,13 +357,16 @@ class Keymap extends EventEmitter {
   }
 
   save(bindings) {
-    this.bindings = sanitize(bindings) || []
-    UserSettings.keyboardBindings = this.bindings
+    let list = sanitize(bindings) || []
+    let overrides = toOverrides(list)
+    UserSettings.keyboardOverrides = overrides
+    // same order as after a restart
+    this.bindings = fromOverrides(overrides)
     this.emit("change")
   }
 
   reset() {
-    UserSettings.set("keyboard.bindings", undefined)
+    UserSettings.keyboardOverrides = undefined
     this._load()
     this.emit("change")
   }

@@ -127,7 +127,8 @@
 		"panelview": "Abschnitte: ein Bild pro Zeile, jeder Ordner ist ein einklappbarer Abschnitt. Baumansicht: ein Ordnerbaum mit Dateinamen.",
 		"theme": "System folgt dem Hell/Dunkel-Modus und der Akzentfarbe Ihres Computers.",
 		"windowsonly": "Nur unter Windows verfügbar.",
-		"zoom": "Zoomen ändert nur das Bild, nie die Größe der Oberfläche. Strg + Mausrad zoomt an der Mausposition; ein vergrößertes Bild lässt sich mit der Maus verschieben."
+		"zoom": "Zoomen ändert nur das Bild, nie die Größe der Oberfläche. Strg + Mausrad zoomt an der Mausposition; ein vergrößertes Bild lässt sich mit der Maus verschieben.",
+		"viewmode": "An Breite anpassen eignet sich für Comics: hohe Seiten füllen die Breite und lassen sich mit W/S oder dem Mausrad scrollen."
 	},
 	"kb": {
 		"conflict": "%s ist belegt mit: %s. Wählen Sie die Aktion:"
@@ -199,5 +200,10 @@
 	"Continue": "Fortsetzen",
 	"Pause": "Pause",
 	"This is the last archive or folder": "Das ist das letzte Archiv bzw. der letzte Ordner",
-	"This is the first archive or folder": "Das ist das erste Archiv bzw. der erste Ordner"
+	"This is the first archive or folder": "Das ist das erste Archiv bzw. der erste Ordner",
+	"Restore the default shortcuts of this action": "Standard-Tastenkürzel dieser Aktion wiederherstellen",
+	"Fit Width": "An Breite anpassen",
+	"Fit Height": "An Höhe anpassen",
+	"Original Size": "Originalgröße",
+	"Default view": "Standardansicht"
 }

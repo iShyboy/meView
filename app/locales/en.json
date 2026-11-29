@@ -127,7 +127,8 @@
 		"panelview": "Sections: one thumbnail per row, each folder is a section you can close. Tree view: a folder tree with file names.",
 		"theme": "System follows the light/dark mode and the accent color of your computer.",
 		"windowsonly": "Only available on Windows.",
-		"zoom": "Zooming only changes the picture, never the size of the interface. Ctrl + mouse wheel zooms where the mouse is; drag a zoomed picture to move it."
+		"zoom": "Zooming only changes the picture, never the size of the interface. Ctrl + mouse wheel zooms where the mouse is; drag a zoomed picture to move it.",
+		"viewmode": "Fit width suits comics: tall pages fill the width and scroll with W/S or the mouse wheel."
 	},
 	"kb": {
 		"conflict": "%s is used for: %s. Choose which one it runs:"
@@ -199,5 +200,10 @@
 	"Continue": "Continue",
 	"Pause": "Pause",
 	"This is the last archive or folder": "This is the last archive or folder",
-	"This is the first archive or folder": "This is the first archive or folder"
+	"This is the first archive or folder": "This is the first archive or folder",
+	"Restore the default shortcuts of this action": "Restore the default shortcuts of this action",
+	"Fit Width": "Fit Width",
+	"Fit Height": "Fit Height",
+	"Original Size": "Original Size",
+	"Default view": "Default view"
 }

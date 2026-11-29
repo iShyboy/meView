@@ -53,6 +53,7 @@ class Window extends EventEmitter {
     this.appmenu = new AppMenu(this.actions, () => ({
       slideshow: Viewer.slideshowState,
       sidepanel: Viewer.sidepanel.visible,
+      viewMode: Viewer.view.scale === null ? Viewer.view.mode : null,
       opened: Viewer.opened
     }))
 
@@ -83,6 +84,8 @@ class Window extends EventEmitter {
       zoomOut: () => v.view.zoomOut(),
       zoomFit: () => v.view.zoomFit(),
       zoomActual: () => v.view.zoomActual(),
+      fitWidth: () => v.view.fitWidth(),
+      fitHeight: () => v.view.fitHeight(),
       toggleSidepanel: () => v.sidepanel.toggle(),
       toggleFullscreen: () => this.setFullscreen(),
       playPause: () => v.togglePlayPause(),
@@ -113,6 +116,28 @@ class Window extends EventEmitter {
 
   _initEventHandlers() {
     window.addEventListener("keydown", (e) => this._onKeyDown(e))
+
+    // Alt pressed and released alone opens the menu (like a native menu bar)
+    let altAlone = false
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        altAlone = e.key === "Alt" && !e.repeat && !e.ctrlKey && !e.shiftKey && !e.metaKey
+      },
+      true
+    )
+    window.addEventListener("mousedown", () => (altAlone = false), true)
+    window.addEventListener("blur", () => (altAlone = false))
+    window.addEventListener("keyup", (e) => {
+      if (e.key !== "Alt" || !altAlone) {
+        return
+      }
+      altAlone = false
+      e.preventDefault()
+      if (!this.settings.visible && !this.about.visible) {
+        this.openMenuFromButton()
+      }
+    })
 
     document.querySelectorAll(".external").forEach((ext) => {
       ext.addEventListener("click", (e) => {
@@ -183,7 +208,8 @@ class Window extends EventEmitter {
         this.actions.devtools()
         return
       }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyR") {
+      // Ctrl + Shift + R: Ctrl + R is "Random Image"
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyR") {
         this.actions.reload()
         return
       }
@@ -243,6 +269,17 @@ class Window extends EventEmitter {
       this.viewport.mouseCursor(true)
     }
     Viewer.sidepanel.setFullscreen(fs)
+  }
+
+  /** Opens the ☰ menu below its title bar button (or at the top left when the title bar is hidden) */
+  openMenuFromButton() {
+    let btn = document.getElementById("tb-menu")
+    let r = btn ? btn.getBoundingClientRect() : null
+    if (r && r.width > 0) {
+      this.appmenu.popup(Math.round(r.left), Math.round(r.bottom))
+    } else {
+      this.appmenu.popup(8, 8)
+    }
   }
 
   showAbout() {

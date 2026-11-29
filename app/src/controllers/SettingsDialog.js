@@ -1,7 +1,7 @@
 import { EventEmitter } from "events"
 import { ipcRenderer } from "electron"
 
-import Keymap, { ACTIONS, shortcutFromEvent } from "../modules/Keymap.js"
+import Keymap, { ACTIONS, shortcutFromEvent, actionIsDefault, resetActionBindings } from "../modules/Keymap.js"
 import Locale from "../modules/Locale.js"
 import Theme from "../modules/Theme.js"
 import UserSettings from "../modules/UserSettings.js"
@@ -377,6 +377,17 @@ export default class SettingsDialog extends EventEmitter {
     return [
       this.group(
         null,
+        this.selectRow(
+          "Default view",
+          "viewer.mode",
+          [
+            ["fit", t("Fit to Window")],
+            ["width", t("Fit Width")],
+            ["height", t("Fit Height")],
+            ["original", t("Original Size")]
+          ],
+          { value: UserSettings.viewMode, hint: "hint.viewmode" }
+        ),
         this.switchRow("Enlarge small pictures to fit the window", "viewer.enlargeSmall", {
           value: UserSettings.enlargeSmall
         }),
@@ -614,6 +625,25 @@ export default class SettingsDialog extends EventEmitter {
             },
             h("i", { class: "fa fa-trash-o", "aria-hidden": "true" })
           )
+      let resetOne =
+        r.blank || !r.action || actionIsDefault(r.action, rows)
+          ? null
+          : h(
+              "button",
+              {
+                type: "button",
+                class: "kb-remove",
+                title: t("Restore the default shortcuts of this action"),
+                "aria-label": t("Restore the default shortcuts of this action"),
+                onclick: () => {
+                  this.capture = null
+                  this.kbRows = resetActionBindings(r.action, rows)
+                  this._commitKeyboard()
+                  this.render()
+                }
+              },
+              h("i", { class: "fa fa-undo", "aria-hidden": "true" })
+            )
       body.push(
         h(
           "tr",
@@ -621,7 +651,7 @@ export default class SettingsDialog extends EventEmitter {
           h("td", { class: "col-check" }, check),
           h("td", {}, h("div", { class: "kb-key" }, capture)),
           h("td", {}, actionSelect(r)),
-          h("td", {}, remove)
+          h("td", { class: "col-tools" }, resetOne, remove)
         )
       )
       let same = r.key ? byKey.get(r.key).filter((x) => x.action) : []

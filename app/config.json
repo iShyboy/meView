@@ -40,6 +40,7 @@
       "cacheSizeMB": 2048
     },
     "viewer": {
+      "mode": "fit",
       "enlargeSmall": true,
       "resetZoom": true
     }

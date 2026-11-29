@@ -6,7 +6,9 @@
  * small WebP blobs, so even a 1000 page comic costs only a few MB.
  */
 const CONCURRENCY = 3
-const VIDEO_TIMEOUT = 10000
+const VIDEO_TIMEOUT = 30000
+// videos in archives up to this size are extracted (low priority) for a thumbnail
+const ARCHIVE_VIDEO_THUMB_MAX = 64 * 1024 * 1024
 
 function thumbWidth() {
   return Math.round(160 * Math.min(2, window.devicePixelRatio || 1))
@@ -59,7 +61,8 @@ function videoThumb(mf) {
     video.onerror = () => finish(new Error("video error"))
     video.onloadedmetadata = () => {
       let d = video.duration
-      video.currentTime = Number.isFinite(d) && d > 0 ? Math.min(1, d / 10) : 0
+      // a frame at about 10% of the video (the first frames are often black)
+      video.currentTime = Number.isFinite(d) && d > 0 ? d * 0.1 : 0
     }
     video.onseeked = async () => {
       try {
@@ -71,9 +74,10 @@ function videoThumb(mf) {
         finish(err)
       }
     }
-    // videos inside archives only get a picture once they were extracted
-    // (viewed); never extract a whole video just for its thumbnail
-    video.src = mf.thumbUrl({ ifCached: mf.inArchive })
+    // a video in an archive has to be extracted whole to get a frame: small
+    // ones are (at the lowest priority), big ones only once they were viewed
+    let small = mf.size > 0 && mf.size <= ARCHIVE_VIDEO_THUMB_MAX
+    video.src = mf.thumbUrl({ ifCached: mf.inArchive && !small })
   })
 }
 
