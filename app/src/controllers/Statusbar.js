@@ -15,12 +15,10 @@ export default class Statusbar {
   show() {
     this.hidden = false
     this.statusbar.classList.remove("hidden")
-    console.log("show", this.statusbar.classList)
   }
 
   hide() {
     this.hidden = true
     this.statusbar.classList.add("hidden")
-    console.log("hide", this.statusbar.classList)
   }
 }

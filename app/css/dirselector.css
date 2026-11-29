@@ -68,7 +68,7 @@ button, input[type='checkbox'] {
 }
 
 #folderselect:focus {
-  border-color: #ccc;
+  border-color: #8a8f98;
 }
 
 select#folderselect option {
@@ -90,6 +90,49 @@ select#folderselect option[value$=".."] {
   background-image:url("../assets/Folder-48.png");
 }
 
-select#folderselect option[value$="zip"] {
+select#folderselect option[value$=".zip" i],
+select#folderselect option[value$=".cbz" i],
+select#folderselect option[value$=".rar" i],
+select#folderselect option[value$=".cbr" i],
+select#folderselect option[value$=".7z" i],
+select#folderselect option[value$=".cb7" i],
+select#folderselect option[value$=".tar" i],
+select#folderselect option[value$=".cbt" i] {
   background-image:url("../assets/WinRAR-48.png");
+}
+
+/* colors follow the System / Light / Dark setting of meView */
+:root {
+  color-scheme: light;
+}
+
+.folderbrowser {
+  background: #f3f3f3;
+  color: #1f1f1f;
+}
+
+.folderbrowser input,
+.folderbrowser select,
+.folderbrowser button {
+  background: #ffffff;
+  color: #1f1f1f;
+  border: 1px solid #c9ccd1;
+  border-radius: 4px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-theme="dark"] .folderbrowser {
+  background: #202020;
+  color: #eceef1;
+}
+
+[data-theme="dark"] .folderbrowser input,
+[data-theme="dark"] .folderbrowser select,
+[data-theme="dark"] .folderbrowser button {
+  background: #1c1d20;
+  color: #eceef1;
+  border-color: #474a50;
 }

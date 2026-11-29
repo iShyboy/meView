@@ -1,12 +1,12 @@
 import { EventEmitter } from "events"
-import { existsSync, mkdirSync } from "fs"
 import { join } from "path"
 import { shell, ipcRenderer } from "electron"
 const remote = require("@electron/remote")
 
 import { repository, bugs } from "../../package.json"
+import Keymap from "./Keymap.js"
 import Locale from "./Locale.js"
-import ThemeManager from "./ThemeManager.js"
+import Theme from "./Theme.js"
 import UserSettings from "./UserSettings.js"
 import Viewer from "./Viewer.js"
 import * as win32 from "./Win32.js"
@@ -15,217 +15,306 @@ import About from "../controllers/About.js"
 import AppMenu from "../controllers/AppMenu.js"
 import IdleTimer from "../controllers/IdleTimer.js"
 import Language from "../controllers/Language.js"
-import SettingsOverlay from "../controllers/SettingsOverlay.js"
-import Statusbar from "../controllers/Statusbar"
+import SettingsDialog from "../controllers/SettingsDialog.js"
+import Statusbar from "../controllers/Statusbar.js"
+import Titlebar from "../controllers/Titlebar.js"
 import Viewport from "../controllers/Viewport.js"
 
 import { fileFilter } from "../../config.json"
 
 const { dialog, BrowserWindow, app } = remote
 
-let instance
+/** Keys typed into these never trigger shortcuts */
+function isTextInput(el) {
+  if (!el) {
+    return false
+  }
+  let tag = el.tagName
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable
+}
+
 class Window extends EventEmitter {
   constructor() {
-    if (!instance) {
-      super()
-      instance = this
-      this.about = new About()
-      this.currentWindow = remote.getCurrentWindow()
-      this.selectFolderWindow = null
-      this.appmenu = new AppMenu()
-      this.idletimer = new IdleTimer()
-      this.language = new Language()
-      this.settingsoverlay = new SettingsOverlay()
-      this.statusbar = new Statusbar()
-      this.viewport = new Viewport()
-      this.language.update()
-      this._initIPCListeners()
-      this._initEventHandlers()
+    super()
+    this.currentWindow = remote.getCurrentWindow()
+    this.selectFolderWindow = null
+    this.isFullscreen = this.currentWindow.isFullScreen()
+
+    this.about = new About()
+    this.idletimer = new IdleTimer()
+    this.language = new Language()
+    this.settings = new SettingsDialog()
+    this.statusbar = new Statusbar()
+    this.titlebar = new Titlebar()
+    this.viewport = new Viewport()
+
+    this.actions = this._actions()
+    Keymap.register(this.actions)
+    this.appmenu = new AppMenu(this.actions, () => ({
+      slideshow: Viewer.slideshowState,
+      sidepanel: Viewer.sidepanel.visible,
+      viewMode: Viewer.view.scale === null ? Viewer.view.mode : null,
+      opened: Viewer.opened
+    }))
+
+    this.language.update()
+    this._initEventHandlers()
+    this._initIPCListeners()
+    this.updateChrome()
+    this.titlebar.setPanelOpen(Viewer.sidepanel.visible)
+    this.appmenu.reload()
+    Theme.init().catch((err) => console.error("theme", err))
+  }
+
+  /** Everything a shortcut or a menu item can do (ids match Keymap's actions) */
+  _actions() {
+    let v = Viewer
+    return {
+      next: () => v.next(),
+      previous: () => v.previous(),
+      first: () => v.first(),
+      last: () => v.last(),
+      nextArchive: () => v.openSibling(1),
+      previousArchive: () => v.openSibling(-1),
+      random: () => v.random(),
+      shuffle: () => v.shuffle(),
+      scrollUp: () => v.view.scrollBy(-1),
+      scrollDown: () => v.view.scrollBy(1),
+      zoomIn: () => v.view.zoomIn(),
+      zoomOut: () => v.view.zoomOut(),
+      zoomFit: () => v.view.zoomFit(),
+      zoomActual: () => v.view.zoomActual(),
+      fitWidth: () => v.view.fitWidth(),
+      fitHeight: () => v.view.fitHeight(),
+      toggleSidepanel: () => v.sidepanel.toggle(),
+      toggleFullscreen: () => this.setFullscreen(),
+      playPause: () => v.togglePlayPause(),
+      forward: () => v.forward(),
+      rewind: () => v.rewind(),
+      slideshow: () => v.slideshowToggle(),
+      slideshowStart: () => v.slideshowStart(),
+      slideshowPause: () => v.slideshowTogglePause(),
+      slideshowStop: () => v.slideshowStop(),
+      openFile: () => this.open(false, false),
+      openFolder: () => this.open(true, false),
+      openFolderRecursive: () => this.open(true, true),
+      selectFolder: () => this.showFolderSelector(),
+      showInFileBrowser: () => this.showInFileBrowser(),
+      openDefaultViewer: () => this.openInDefaultViewer(),
+      settings: () => this.openSettings(),
+      minimize: () => this.currentWindow.minimize(),
+      closeWindow: () => this.closeApp(),
+      quit: () => this.closeApp(),
+      about: () => this.showAbout(),
+      openRepository: () => shell.openExternal(repository.url),
+      openIssues: () => shell.openExternal(bugs.url),
+      reload: () => this.currentWindow.webContents.reloadIgnoringCache(),
+      openAppdata: () => shell.openPath(app.getPath("userData")),
+      devtools: () => this.currentWindow.webContents.toggleDevTools()
     }
-    return instance
   }
 
   _initEventHandlers() {
-    window.addEventListener("keydown", (e) => {
-      if (e.keyCode === 27) {
-        // ESC key
-        if (this.about.visible) {
-          this.about.hide()
-          return
-        }
-        if (this.settingsoverlay.visible) {
-          this.settingsoverlay.hide()
-          return
-        }
-        if (this.fullscreen) {
-          this.setFullscreen(false)
-          return
-        }
-        if (UserSettings.closeWithESC) {
-          this.closeApp()
-        }
+    window.addEventListener("keydown", (e) => this._onKeyDown(e))
+
+    // Alt pressed and released alone opens the menu (like a native menu bar)
+    let altAlone = false
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        altAlone = e.key === "Alt" && !e.repeat && !e.ctrlKey && !e.shiftKey && !e.metaKey
+      },
+      true
+    )
+    window.addEventListener("mousedown", () => (altAlone = false), true)
+    window.addEventListener("blur", () => (altAlone = false))
+    window.addEventListener("keyup", (e) => {
+      if (e.key !== "Alt" || !altAlone) {
+        return
+      }
+      altAlone = false
+      e.preventDefault()
+      if (!this.settings.visible && !this.about.visible) {
+        this.openMenuFromButton()
       }
     })
 
-    let allExternal = document.querySelectorAll(".external")
-    allExternal.forEach((ext) => {
-      ext.onclick = (e) => {
+    document.querySelectorAll(".external").forEach((ext) => {
+      ext.addEventListener("click", (e) => {
         e.stopPropagation()
         e.preventDefault()
         shell.openExternal(ext.href)
-      }
+      })
     })
 
-    UserSettings.on("statusbar", () => {
-      this.updateStatusbar()
+    // right click on the picture opens the same menu as ☰
+    document.getElementById("mainview").addEventListener("contextmenu", (e) => {
+      e.preventDefault()
+      this.appmenu.popup(e.clientX, e.clientY)
     })
-    UserSettings.on("playbackui", () => {
-      this.updateVideoUI()
-    })
-    UserSettings.on("menubar", () => {
-      this.updateMenubar()
-    })
-    UserSettings.on("developer", () => {
-      this.appmenu.reload()
-    })
-    this.idletimer.on("idle", (isIdle) => {
-      if (UserSettings.playbackUIIdle) {
-        this.viewport.videoUI(!isIdle)
+
+    this.titlebar.on("togglepanel", () => Viewer.sidepanel.toggle())
+    this.titlebar.on("menu", (x, y) => this.appmenu.popup(x, y))
+    Viewer.sidepanel.on("visibility", (visible) => this.titlebar.setPanelOpen(visible))
+
+    Viewer.on("current", ({ mediafile, index, total, root }) => {
+      let parts = root.replace(/\\/g, "/").split("/").filter(Boolean)
+      let folder = parts.length ? parts[parts.length - 1] : root
+      if (mediafile.dir) {
+        folder = `${folder} › ${mediafile.dir.split("/").join(" › ")}`
       }
-      this.viewport.mouseCursor(!isIdle)
+      this.titlebar.setTitle({ folder, file: mediafile.basename, position: `[${index + 1}/${total}]` })
     })
-    Locale.on("change", () => {
-      this.appmenu.reload()
+    Viewer.on("dblclick", () => this.setFullscreen())
+    Viewer.on("fullscreen", (state) => this.setFullscreen(state))
+    Viewer.on("selectfolder", () => this.showFolderSelector())
+    Viewer.on("slideshow", () => this.appmenu.reload())
+
+    this.settings.on("resetall", () => this.showResetSettingsDialog())
+    this.settings.on("openappdata", () => this.actions.openAppdata())
+    this.settings.on("error", (message) => Viewer.toast.show(message, { error: true }))
+
+    UserSettings.on("change", (key) => {
+      if (/^UI\.(statusbar|playback|menubar)\./.test(key)) {
+        this.updateChrome()
+      }
+    })
+    UserSettings.on("developer", () => this.appmenu.reload())
+    Keymap.on("change", () => this.appmenu.reload())
+    Locale.on("change", () => this.appmenu.reload())
+
+    this.idletimer.on("idle", (isIdle) => {
+      if (UserSettings.playbackUIIdle && UserSettings.playbackUIEnabled) {
+        this.viewport.videoUI(!isIdle && this._videoUIAllowed())
+      }
+      // only hide the mouse over the picture, in fullscreen
+      this.viewport.mouseCursor(!(isIdle && this.isFullscreen))
     })
   }
 
-  applyUserSettings() {
-    this.updateMenubar()
-    this.updateStatusbar()
-    this.updateVideoUI()
+  _onKeyDown(e) {
+    if (e.defaultPrevented) {
+      return
+    }
+    if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+      this._onEscape()
+      return
+    }
+    if (this.settings.visible || isTextInput(e.target)) {
+      return
+    }
+    if (UserSettings.developerMode) {
+      if (e.key === "F12") {
+        this.actions.devtools()
+        return
+      }
+      // Ctrl + Shift + R: Ctrl + R is "Random Image"
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyR") {
+        this.actions.reload()
+        return
+      }
+    }
+    if (this.about.visible) {
+      this.about.hide()
+    }
+    Keymap.handle(e)
+  }
+
+  _onEscape() {
+    if (this.about.visible) {
+      this.about.hide()
+    } else if (this.settings.visible) {
+      this.settings.hide()
+    } else if (this.isFullscreen) {
+      this.setFullscreen(false)
+    } else if (Viewer.slideshow) {
+      Viewer.slideshowStop()
+    } else if (UserSettings.closeWithESC) {
+      this.closeApp()
+    }
   }
 
   get fullscreen() {
-    return this.currentWindow.isFullScreen()
+    return this.isFullscreen
   }
 
   setFullscreen(state) {
     if (state === undefined) {
-      state = !this.fullscreen
+      state = !this.currentWindow.isFullScreen()
     }
-    this.currentWindow.setFullScreen(state)
-
-    this.updateStatusbar()
-    this.updateMenubar()
-    this.updateVideoUI()
-    if (UserSettings.menubarAutohide) {
-      this.currentWindow.setAutoHideMenuBar(state)
-      this.currentWindow.setMenuBarVisibility(!state)
-    }
+    this.currentWindow.setFullScreen(!!state)
+    // the main process reports the change ("window:fullscreen") -> updateChrome
   }
 
-  updateVideoUI() {
+  _videoUIAllowed() {
     if (!UserSettings.playbackUIEnabled) {
-      this.viewport.videoUI(false)
-      return
+      return false
     }
-    if (this.fullscreen) {
-      if (UserSettings.playbackUIAutohide) {
-        this.viewport.videoUI(false)
-      }
-    } else {
-      this.viewport.videoUI(true)
-    }
+    return !(this.isFullscreen && UserSettings.playbackUIAutohide)
   }
 
-  updateMenubar() {
-    if (this.fullscreen) {
-      if (UserSettings.menubarAutohide) {
-        this.currentWindow.setAutoHideMenuBar(true)
-        this.currentWindow.setMenuBarVisibility(false)
-      }
-    } else {
-      this.currentWindow.setAutoHideMenuBar(false)
-      this.currentWindow.setMenuBarVisibility(true)
-    }
-  }
-
-  updateStatusbar() {
-    if (!UserSettings.statusbarEnabled) {
-      this.statusbar.hide()
-      this.viewport.fullheight(true)
-      return
-    }
-    if (this.fullscreen) {
-      if (UserSettings.statusbarAutohide) {
-        this.statusbar.hide()
-        this.viewport.fullheight(true)
-      }
-    } else {
-      console.log("show statusbar")
+  /** Shows/hides the title bar, status bar, panel and video controls for the current state */
+  updateChrome() {
+    let fs = this.isFullscreen
+    document.body.classList.toggle("fullscreen", fs)
+    document.body.classList.toggle("hide-titlebar", !!UserSettings.titlebarAutohide)
+    let statusbar = UserSettings.statusbarEnabled && !(fs && UserSettings.statusbarAutohide)
+    if (statusbar) {
       this.statusbar.show()
-      this.viewport.fullheight(false)
+    } else {
+      this.statusbar.hide()
     }
+    this.viewport.videoUI(this._videoUIAllowed())
+    if (!fs) {
+      this.viewport.mouseCursor(true)
+    }
+    Viewer.sidepanel.setFullscreen(fs)
   }
 
-  reload() {
-    this.settingsoverlay.hide()
-    remote.app.relaunch()
-    remote.app.exit()
+  /** Opens the ☰ menu below its title bar button (or at the top left when the title bar is hidden) */
+  openMenuFromButton() {
+    let btn = document.getElementById("tb-menu")
+    let r = btn ? btn.getBoundingClientRect() : null
+    if (r && r.width > 0) {
+      this.appmenu.popup(Math.round(r.left), Math.round(r.bottom))
+    } else {
+      this.appmenu.popup(8, 8)
+    }
   }
 
   showAbout() {
+    if (this.settings.visible) {
+      this.settings.hide()
+    }
     this.about.show()
   }
 
-  hideAbout() {
-    this.about.hide()
-  }
-
-  /**
-   * Opens a link to repo in the browser
-   *
-   */
-  openRepository() {
-    shell.openExternal(repository.url, { activate: true })
-  }
-
-  /**
-   * Opens a link to the repo issues in the browser
-   *
-   */
-  openRepositoryIssues() {
-    shell.openExternal(bugs.url, { activate: true })
+  openSettings(tab) {
+    if (this.about.visible) {
+      this.about.hide()
+    }
+    this.settings.show(tab)
   }
 
   open(asFolder, recursive) {
-    let searchPath, options
+    let searchPath
     if (UserSettings.savePath && UserSettings.lastSearchPath) {
       searchPath = UserSettings.lastSearchPath
     } else {
       searchPath = app.getPath("home")
     }
+    let options = asFolder
+      ? { defaultPath: searchPath, properties: ["openDirectory"] }
+      : { defaultPath: searchPath, properties: ["openFile"], filters: fileFilter }
 
-    if (asFolder) {
-      options = {
-        defaultPath: searchPath,
-        properties: ["openDirectory"]
-      }
-    } else {
-      options = {
-        defaultPath: searchPath,
-        properties: ["openFile"],
-        filters: fileFilter
-      }
-    }
-
-    dialog.showOpenDialog(this.currentWindow, options).then(({ canceled, filePaths: files }) => {
+    return dialog.showOpenDialog(this.currentWindow, options).then(({ canceled, filePaths: files }) => {
       if (!canceled && files && files.length) {
         if (UserSettings.savePath) {
           UserSettings.lastSearchPath = files[0]
         }
-        Viewer.open(files[0], recursive)
+        return Viewer.open(files[0], recursive)
       }
+      return false
     })
   }
 
@@ -234,40 +323,52 @@ class Window extends EventEmitter {
     if (process.platform === "win32") {
       message = Locale.__("settings.resetdefaultwin32")
     }
-    dialog.showMessageBox(
-      this.currentWindow,
-      {
+    dialog
+      .showMessageBox(this.currentWindow, {
         type: "warning",
         buttons: [Locale.__("Yes"), Locale.__("No")],
         defaultId: 1,
         noLink: true,
         title: Locale.__("Reset to default settings"),
         message
-      }
-    ).then(({ response }) => {
-        if (response === 0) {
-          if (UserSettings.windowsContextMenuInstalled) {
-            win32.windowsUninstallContextMenu().then(() => {
-              UserSettings.resetToDefault()
-              this.reload()
-            })
-          } else {
-            UserSettings.resetToDefault()
-            this.reload()
-          }
+      })
+      .then(({ response }) => {
+        if (response !== 0) {
+          return
+        }
+        let reset = () => {
+          UserSettings.resetToDefault()
+          this.reload()
+        }
+        if (UserSettings.windowsContextMenuInstalled) {
+          win32.windowsUninstallContextMenu().then(reset, reset)
+        } else {
+          reset()
         }
       })
   }
 
+  reload() {
+    this.settings.hide()
+    app.relaunch()
+    app.exit()
+  }
+
   /**
-   * Opens a "Select Folder" windows similar to the one Irfan View has.
-   *
-   * @returns
+   * Opens a "Select Folder" window similar to the one IrfanView has.
    */
   showFolderSelector() {
-    let root = Viewer.currentRoot
     if (this.selectFolderWindow) {
-      return this.selectFolderWindow.focus()
+      this.selectFolderWindow.focus()
+      return
+    }
+    let root = Viewer.currentRoot
+    if (root && Viewer.isArchive) {
+      // browse the folder the archive is in
+      root = join(root, "..")
+    }
+    if (!root || root === ".") {
+      root = UserSettings.savePath && UserSettings.lastSearchPath ? UserSettings.lastSearchPath : app.getPath("home")
     }
 
     let width = 480
@@ -281,133 +382,97 @@ class Window extends EventEmitter {
       fullscreenable: false,
       resizable: false,
       show: false,
+      backgroundColor: Theme.dark ? "#232427" : "#ffffff",
       webPreferences: {
         nodeIntegration: true,
         contextIsolation: false,
         sandbox: false
       }
     }
-    if(process.platform !== "darwin") {
+    if (process.platform !== "darwin") {
       let [vwidth, vheight] = this.currentWindow.getSize()
       let [vx, vy] = this.currentWindow.getPosition()
-      let x = Math.floor(vx + vwidth / 2 - width / 2)
-      let y = Math.floor(vy + vheight / 2 - height / 2)
-      options.x = x
-      options.y = y
+      options.x = Math.floor(vx + vwidth / 2 - width / 2)
+      options.y = Math.floor(vy + vheight / 2 - height / 2)
       options.frame = false
     }
 
-    this.selectFolderWindow = new BrowserWindow(options)
-
-    this.selectFolderWindow.setMenu(null)
+    let win = new BrowserWindow(options)
+    this.selectFolderWindow = win
+    win.setMenu(null)
     if (UserSettings.developerMode) {
-      // undocked because the window has a fixed size
-      this.selectFolderWindow.webContents.openDevTools({mode: 'undocked'})
+      win.webContents.openDevTools({ mode: "undocked" })
     }
-
-    if (!root || root === ".") {
-      if (UserSettings.savePath && UserSettings.lastSavePath) {
-        root = UserSettings.lastSavePath
-      } else {
-        root = app.getPath("home")
-      }
-    }
-
-    this.selectFolderWindow.loadFile(join(__dirname, "..", "..", "tree.html"))
-
-    this.selectFolderWindow.webContents.on("did-finish-load", () => {
-      this.selectFolderWindow.webContents.send("cwd", root)
-      this.selectFolderWindow.show()
-      this.selectFolderWindow.focus()
+    win.loadFile(join(__dirname, "..", "..", "tree.html"))
+    win.webContents.on("did-finish-load", () => {
+      win.webContents.send("cwd", root)
+      win.show()
+      win.focus()
     })
-
-    // Emitted when the window is closed.
-    this.selectFolderWindow.on("closed", () => {
+    win.on("closed", () => {
       this.selectFolderWindow = null
     })
   }
 
-  /**
-   * Helper method to close all windows (About, Folder browser, etc) when reloading
-   * or closing the app
-   *
-   */
   closeOtherWindows() {
     if (this.selectFolderWindow) {
       this.selectFolderWindow.destroy()
-    }
-    if (this.aboutWindow) {
-      this.aboutWindow.destroy()
+      this.selectFolderWindow = null
     }
   }
 
   closeApp() {
-    this.beforeUnload()
     this.currentWindow.close()
   }
 
   beforeUnload() {
-    // TODO: settings controller
     if (UserSettings.reopenLastFile) {
-      UserSettings.lastFile = {
-        filepath: Viewer.currentFilepath
+      let filepath = Viewer.currentFilepath
+      if (filepath) {
+        UserSettings.lastFile = { filepath }
       }
     }
+    Viewer.mediafiles.close()
   }
 
   _initIPCListeners() {
-    ipcRenderer.on("fullscreen", (event, arg) => {
-      console.log("ipc - fullscreen", arg)
-      this.setFullscreen(arg)
+    ipcRenderer.on("fullscreen", (event, state) => {
+      this.setFullscreen(!!state)
     })
 
-    ipcRenderer.on("open", (event, data) => {
-      console.log("ipc - open", data)
-      if (data.slideshow) {
-        Viewer.open(data.filepath, data.recursive).then(() => {
-          Viewer.slideshowStart(data.slideshow)
-        })
+    ipcRenderer.on("window:fullscreen", (event, state) => {
+      this.isFullscreen = !!state
+      this.updateChrome()
+    })
+
+    ipcRenderer.on("open", async (event, data) => {
+      if (!data || !data.filepath) {
+        return
       }
-      if (data.reopen) {
-        Viewer.open(data.filepath)
-      } else {
-        Viewer.open(data.filepath, data.recursive)
+      let ok = await Viewer.open(data.filepath, !data.reopen && !!data.recursive, { quiet: !!data.reopen })
+      if (ok && data.slideshow) {
+        Viewer.slideshowStart(data.slideshow === true ? undefined : data.slideshow)
       }
     })
-  }
-
-  showError(err) {
-    dialog.showErrorBox("meView", err.message)
   }
 
   showInFileBrowser() {
-    let filepath = Viewer.currentFilepath
-    if (filepath && filepath !== ".") {
-      shell.showItemInFolder(Viewer.currentFilepath)
+    let p = Viewer.currentDiskPath
+    if (p) {
+      shell.showItemInFolder(p)
     }
   }
 
   openInDefaultViewer() {
-    shell.openPath(Viewer.currentFilepath)
-  }
-
-  openAppdata() {
-    shell.openPath(app.getPath("userData"))
-  }
-
-  openUserthemes() {
-    let p = ThemeManager.getUserThemeFolder()
-    if (!existsSync(p)) {
-      mkdirSync(p)
+    let mf = Viewer.current
+    if (!mf) {
+      return
     }
-    shell.openPath(p)
-  }
-
-  openSettings() {
-    if (this.about.visible) {
-      this.about.hide()
+    if (mf.inArchive) {
+      Viewer.toast.show(Locale.__("Files inside archives can only be shown in meView"))
+      return
     }
-    this.settingsoverlay.show()
+    shell.openPath(mf.path)
   }
 }
 

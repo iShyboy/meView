@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like v1.6.0 to build and upload binaries to a draft GitHub release.
+# Push a tag like v1.7.0 to build and upload binaries to a draft GitHub release.
+# Run it by hand (workflow_dispatch) to only build and keep the files as artifacts.
 on:
   push:
     tags: ["v*"]
@@ -10,32 +11,81 @@ permissions:
   contents: write
 
 jobs:
+  # One draft release for all build jobs. If every job created its own, they
+  # would race and end up with two drafts, each with half of the files.
+  release:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the tag matches the version in package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="v$(node -p "require('./app/package.json').version")"
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::Tag $TAG does not match app/package.json version $VERSION (electron-builder uploads to $VERSION)"
+            exit 1
+          fi
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes
+
   build:
+    needs: release
+    # also run for workflow_dispatch, where the release job is skipped
+    if: ${{ !cancelled() && needs.release.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            args: --win --x64 --arm64
+            sevenzip: win32-x64 win32-arm64
+            builds: |
+              --win nsis zip --x64 --arm64
+              --win portable --x64
+              --win portable --arm64
           - os: ubuntu-24.04-arm
-            args: --linux --arm64
+            sevenzip: linux-arm64
+            builds: |
+              --linux --arm64
           - os: ubuntu-latest
-            args: --linux --x64
+            sevenzip: linux-x64
+            builds: |
+              --linux --x64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm ci
         working-directory: app
+      - name: Download 7-Zip (bundled for RAR/7Z/TAR archives)
+        run: node scripts/fetch-7zip.js ${{ matrix.sevenzip }}
       - run: npm run babel:prod
-      - run: npx electron-builder ${{ matrix.args }} --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
+      - name: Build
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/upload-artifact@v4
+          PUBLISH: ${{ github.ref_type == 'tag' && 'always' || 'never' }}
+          BUILDS: ${{ matrix.builds }}
+        run: |
+          # portable .exe files are built one arch at a time: with both archs
+          # in one run electron-builder makes a single combined portable file
+          while IFS= read -r args; do
+            [ -z "$args" ] && continue
+            echo "::group::electron-builder $args"
+            npx electron-builder $args --publish "$PUBLISH"
+            echo "::endgroup::"
+          done <<< "$BUILDS"
+      - uses: actions/upload-artifact@v6
         with:
           name: dist-${{ matrix.os }}
           path: |

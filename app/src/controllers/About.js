@@ -1,9 +1,16 @@
+import { ipcRenderer } from "electron"
+
 import * as appPackage from "../../package.json"
 
 export default class About {
   constructor() {
     this.about = document.getElementById("aboutcontainer")
-    this.initClickHandler()
+    this.about.addEventListener("click", (e) => {
+      // links open in the browser; any other click closes
+      if (!e.target.closest("a")) {
+        this.hide()
+      }
+    })
     this.initVersionTable()
   }
 
@@ -13,26 +20,28 @@ export default class About {
 
   show() {
     this.about.classList.remove("hidden")
+    ipcRenderer
+      .invoke("archive:info")
+      .then((info) => {
+        let cell = this.about.querySelector("#sevenzip")
+        if (cell) {
+          cell.textContent = info && info.found ? info.version || "✓" : "–"
+        }
+      })
+      .catch(() => {})
   }
 
   hide() {
     this.about.classList.add("hidden")
   }
 
-  initClickHandler() {
-    this.about.onclick = () => {
-      this.hide()
-    }
-  }
-
   initVersionTable() {
-    for (let key in process.versions) {
-      let cell = document.querySelector(`#about #${key}`)
+    for (let key of ["electron", "chrome", "node"]) {
+      let cell = this.about.querySelector(`#${key}`)
       if (cell) {
-        cell.innerText = "v" + process.versions[key]
+        cell.textContent = "v" + process.versions[key]
       }
     }
-    let appVersion = document.querySelector("#about #app")
-    appVersion.innerText = "v" + appPackage.version
+    this.about.querySelector("#app-version").textContent = "v" + appPackage.version
   }
 }

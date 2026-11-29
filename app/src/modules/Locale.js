@@ -12,7 +12,10 @@ class Locale extends EventEmitter {
       instance = this
       i18n.configure({
         directory: join(__dirname, "..", "..", "locales/"),
-        objectNotation: true
+        objectNotation: true,
+        // never write missing keys into the shipped locale files
+        updateFiles: false,
+        defaultLocale: "en"
       })
       this.i18n = i18n
       this.setLocale(UserSettings.locale || "en")
