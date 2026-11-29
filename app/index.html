@@ -3,367 +3,108 @@
 
 <head>
   <meta charset="UTF-8">
-
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self' meview: file: blob: data:; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' meview: file: blob: data:; media-src 'self' meview: file: blob:; connect-src 'self' meview: file: blob: data:">
   <title>meView</title>
   <link rel="stylesheet" href="node_modules/font-awesome/css/font-awesome.min.css" type="text/css">
-  <!-- <link rel="stylesheet" href="node_modules/purecss/build/pure-min.css"> -->
   <link rel="stylesheet" href="css/core.css">
-  <!-- <link rel="stylesheet" href="css/theme/dark.css"> -->
-  <link rel="stylesheet" id="csstheme" href="css/theme/light.css">
+  <script>
+    // light/dark before the first paint (Theme.js keeps it up to date)
+    try {
+      document.documentElement.dataset.theme = require("@electron/remote").nativeTheme.shouldUseDarkColors ? "dark" : "light"
+    } catch (err) {}
+  </script>
 </head>
 
 <body>
-  <div id="mainview" class="mainview">
-    <div id="autoheight">
-      <div id="viewer">
-      </div>
+  <header id="titlebar">
+    <div class="tb-left">
+      <button id="tb-panel" class="tb-btn" type="button" aria-pressed="false" data-i18n-title="Show/Hide Thumbnail Panel"
+        title="Show/Hide Thumbnail Panel">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" />
+          <line x1="6" y1="3" x2="6" y2="13" stroke="currentColor" stroke-width="1.3" />
+        </svg>
+      </button>
+      <button id="tb-menu" class="tb-btn" type="button" aria-haspopup="menu" data-i18n-title="Menu" title="Menu">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+        </svg>
+      </button>
     </div>
-    <div id="statusbar" class="statusbar">
-      <input id="counter" class="counter" type="text" />
-      <input id="filetext" class="filetext" type="text" data-i18n-placeholder="No file selected" readonly />
-    </div>
-  </div>
-  <div id="dropzonecontainer">
-    <div id="dropzone" class="dropzone">
-      <div class="message">
-        <div>
-          <div class="title" data-i18n="dropzone.title">
-            Drop file or folder here
-          </div>
-          <div class="tip" data-i18n="dropzone.tip">
-            Hold shift to open a folder recursive
+    <div id="tb-title" class="tb-title">meView</div>
+  </header>
+
+  <div id="app">
+    <aside id="sidepanel" aria-label="Thumbnails">
+      <div id="sp-list" class="sp-list"></div>
+    </aside>
+
+    <main id="mainview">
+      <div id="autoheight">
+        <div id="viewer" class="fit"></div>
+        <div id="dropzonecontainer">
+          <div id="dropzone">
+            <div>
+              <div class="title" data-i18n="dropzone.title">Drop file or folder here</div>
+              <div class="tip" data-i18n="dropzone.tip">Hold shift to open a folder recursive</div>
+              <div class="formats">JPG · PNG · GIF · WEBP · AVIF · MP4 · WEBM · CBZ · CBR · CB7 · CBT · ZIP · RAR · 7Z · TAR</div>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+      <footer id="statusbar">
+        <input id="counter" type="text" aria-label="Position" />
+        <input id="filetext" type="text" data-i18n-placeholder="No file selected" readonly tabindex="-1" />
+        <span id="zoomlevel"></span>
+      </footer>
+    </main>
   </div>
-  <div id="settingscontainer" class="">
-    <div>
-      <div class="settings-header">
-        <div class="title" data-i18n="Settings">Settings</div>
-        <button id="settings-close-x">
-          <i class="fa fa-times-circle" aria-hidden="true"></i>
-        </button>
-      </div>
-      <div class="settings">
-        <div class="settings-panel-container">
-          <form>
-            <fieldset>
-              <legend data-i18n="General">General</legend>
-              <div class="labelgroup">
-                <input id="general-closewithesc" type="checkbox">
-                <label for="general-closewithesc" data-i18n="settings.general.closewithesc">
-                  Close meView when pressing ESC
-                </label>
-              </div>
-              <div class="labelgroup">
-                <input id="general-savepath" type="checkbox">
-                <label for="general-savepath" data-i18n="settings.general.savepath">
-                  Save last used path when using "File > Open File" or "File > Open Folder"
-                </label>
-              </div>
-              <div class="labelgroup">
-                <input id="general-reopenlast" type="checkbox">
-                <label for="general-reopenlast" data-i18n="settings.general.reopenlast">
-                  Automatically reopen the last viewed file
-                </label>
-              </div>
-              <div class="labelgroup">
-                <fieldset>
-                  <legend data-i18n="settings.general.folderendbehaviour">Behavior when hitting the end of a folder</legend>
-                  <input type="radio" name="folderendbehaviour" value="openselectfolder" id="general-folderendbehaviour-openselectfolder">
-                  <span class="spacer"></span>
-                  <label for="general-folderendbehaviour-openselectfolder" data-i18n="Open Select Folder">
-                    Open Select Folder
-                  </label><br>
-                  <input type="radio" name="folderendbehaviour" value="loopfolder" id="general-folderendbehaviour-loopfolder">
-                  <span class="spacer"></span>
-                  <label for="general-folderendbehaviour-loopfolder" data-i18n="Loop Folder">
-                    Loop Folder
-                  </label><br>
-                  <input type="radio" name="folderendbehaviour" value="donothing" id="general-folderendbehaviour-donothing">
-                  <span class="spacer"></span>
-                  <label for="general-folderendbehaviour-donothing" data-i18n="Do nothing">
-                    Do nothing
-                  </label>
-                </fieldset>
-              </div>
-            </fieldset>
-          </form>
-          <form>
-            <fieldset>
-              <legend data-i18n="Slideshow">Slideshow</legend>
-              <div class="labelgroup">
-                <span class="spacer"></span>
-                <label for="slideshow-interval" data-i18n="Slideshow interval">
-                  Slideshow interval:
-                </label>
-                <span>
-                  <input id="slideshow-interval" class="" type="number" min="1" value="1">
-                </span>
-                <label for="slideshow-interval" data-i18n="seconds">seconds</label>
-              </div>
-              <div class="labelgroup">
-                <input id="slideshow-startfullscreen" type="checkbox">
-                <label for="slideshow-startfullscreen" data-i18n="settings.slideshow.startfullscreen">
-                  Automatically go into fullscreen when starting
-                </label>
-              </div>              
-              <div class="labelgroup">
-                <input id="slideshow-waitforvideo" type="checkbox">
-                <label for="slideshow-waitforvideo" data-i18n="settings.slideshow.waitforvideo">
-                  Wait for videos to end before viewing the next file
-                </label>
-              </div>
-              
-              <div class="labelgroup">
-                <input id="slideshow-loopvideo" type="checkbox">
-                <label for="slideshow-loopvideo" data-i18n="settings.slideshow.loopvideo">
-                  Loop short videos for the duration of the interval
-                </label>
-              </div>
-            </fieldset>
-          </form>
-          <form>
-            <fieldset>
-              <legend data-i18n="Video">Video</legend>
-              <div class="labelgroup">
-                <input id="video-autoplay" type="checkbox">
-                <label for="video-autoplay" data-i18n="Autoplay">
-                  Autoplay
-                </label>
-              </div>
 
-              <div class="labelgroup">
-                <input id="video-loop" type="checkbox">
-                <label for="video-loop" data-i18n="Loop">
-                  Loop
-                </label>
-              </div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-              <div class="labelgroup">
-                <input id="video-mute" type="checkbox">
-                <label for="video-mute" data-i18n="Mute">
-                  Mute
-                </label>
-              </div>
-              <div class="labelgroup">
-                <span class="spacer"></span>
-                <label for="video-skipinterval" data-i18n="Skip interval">
-                  Skip interval
-                </label>
-                <span>
-                  <input id="video-skipinterval" class="" type="number" min="1" value="1">
-                </span>
-                <label for="video-skipinterval" data-i18n="seconds">
-                  seconds
-                </label>
-                <span class="fa fa-info-circle tooltip" aria-hidden="true">
-                  <p class="infotext" data-i18n="settings.info.skipinterval">Used when forwarding or rewinding a video with Shift+Right-Arrow or Shift+Left-Arrow.</p>
-                </span>
-                
-              </div>
-            </fieldset>
-          </form>
-          <form>
-            <fieldset>
-              <legend data-i18n="User Interface">User Interface</legend>
-              <div class="labelgroup">
-                <div class="cb">
-                  <label for="ui-language" data-i18n="Language">
-                    Language
-                  </label>:
-                </div>
-                <div class="cb">
-                  <select id="ui-language"></select>
-                </div>
-                <div class="cb-clear"></div>
-              </div>
+  <div id="settingscontainer" class="hidden"></div>
 
-              <hr>
-
-              <div class="labelgroup">
-                <div class="cb">
-                  <label for="ui-theme" data-i18n="Theme">
-                    Theme
-                  </label>:
-                </div>
-                <div class="cb">
-                  <select id="ui-theme"></select>
-                  <button class="iconbutton" id="ui-refreshthemes">
-                    <i class="fa fa-refresh" aria-hidden="true"></i>
-                  </button>
-                </div>
-                <div>
-                  <button class="bordered" id="ui-openuserthemes">
-                    <i class="fa fa-folder-open" aria-hidden="true"></i>
-                  </button>
-                  <label for="ui-openuserthemes" data-i18n="User themes"></label>
-                  <a href="https://github.com/RoyalBingBong/meView/wiki/Custom-Themes" class="external">read more</a>
-                </div>
-                <div class="cb-clear"></div>
-              </div>
-
-              <hr>
-
-              <div class="labelgroup">
-                <div class="cb">
-                  <input id="ui-menubar" type="checkbox" checked disabled>
-                  <label for="ui-menubar" data-i18n="Menubar">
-                    Menubar
-                  </label>
-                </div>
-                <div class="cb">
-                  <input id="ui-menubarfullscreen" type="checkbox">
-                  <label for="ui-menubarfullscreen" data-i18n="Hide in fullscreen">
-                    Hide in fullscreen
-                  </label>
-                </div>
-                <div class="cb-clear"></div>
-              </div>
-
-              <hr>
-
-              <div class="labelgroup">
-                <div class="cb">
-                  <input id="ui-statusbar" type="checkbox">
-                  <label for="ui-statusbar" data-i18n="Statusbar">
-                    Statusbar
-                  </label>
-                </div>
-                <div class="cb">
-                  <input id="ui-statusbarfullscreen" type="checkbox">
-                  <label for="ui-statusbarfullscreen" data-i18n="Hide in fullscreen">
-                    Hide in fullscreen
-                  </label>
-                </div>
-                <div class="cb-clear"></div>
-              </div>
-
-              <hr>
-
-              <div class="labelgroup">
-                <div class="cb">
-                  <input id="ui-player" type="checkbox">
-                  <label for="ui-player" data-i18n="Player UI">
-                    Player UI
-                  </label>
-                </div>
-                <div class="cb">
-                  <input id="ui-playerfullscreen" type="checkbox">
-                  <label for="ui-playerfullscreen" data-i18n="Hide in fullscreen">
-                    Hide in fullscreen
-                  </label>
-                </div>
-                <div class="cb">
-                  <input id="ui-playeridle" type="checkbox">
-                  <label for="ui-playeridle" data-i18n="Hide when idling">
-                    Hide when idling
-                  </label>
-                </div>
-                <div class="cb-clear"></div>
-              </div>
-            </fieldset>
-          </form>
-          <form>
-            <fieldset>
-              <legend data-i18n="Operating System">Operating System</legend>
-              <div class="labelgroup">
-                <label data-i18n="settings.os.wincontext">
-                  Windows Explorer context menu
-                </label>:
-                <button id="os-windows-contextmenu" class="">Install</button>
-                <p data-i18n="settings.info.wincontext">
-                  This will install a context menu entry in Windows Explorer, which allows you to rightclick a file, folder or on the directory
-                  background to it in meView.
-                </p>
-              </div>
-
-            </fieldset>
-          </form>
-          <form>
-            <fieldset>
-              <legend data-i18n="Advanced">Advanced</legend>
-              <div class="labelgroup">
-                <input id="advanced-devmode" type="checkbox">
-                <label for="advanced-devmode" data-i18n="settings.advanced.devmode">
-                  Enable developer menu
-                </label>
-              </div>
-              <div class="labelgroup">
-                <span class="spacer"></span>
-                <label data-i18n="settings.default"></label>:
-                <button id="resettodefault" class="" data-i18n="Reset">Reset</button>
-              </div>
-            </fieldset>
-          </form>
-        </div>
-      </div>
-      <div class="settings-footer">
-        <button id="settings-close" data-i18n="Close">Close</button>
-      </div>
-    </div>
-  </div>
   <div id="aboutcontainer" class="hidden">
-    <div id="about">
-      <div class="logo">
-        <img class="logo" src="assets/logo.png" alt="meView">
-      </div>
-      <div class="aboutinfo">
-        <div class="dtable">
-          <div class="dtbody">
-            <div class="dtrow">
-              <div class="dtheading">About</div>
-              <div class="dtcell">meView is media viewer that provides a seamless viewing experience for images and videos alike. It also supports
-                viewing those files from zip archives.</div>
-            </div>
-            <div class="dtrow">
-              <div class="dtheading">Versions</div>
-              <div class="dtcell">
-                <div class="dtable">
-                  <div class="dtbody">
-                    <div class="dtrow">
-                      <div class="dtcell">meView</div>
-                      <div class="dtcell" id="app">v0.0.0</div>
-                    </div>
-                    <div class="dtrow">
-                      <div class="dtcell">node</div>
-                      <div class="dtcell" id="node">v0.0.0</div>
-                    </div>
-                    <div class="dtrow">
-                      <div class="dtcell">electron</div>
-                      <div class="dtcell" id="electron">v0.0.0</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="dtrow">
-              <div class="dtheading">Credits</div>
-              <div class="dtcell">
-                <span>Icons used in meView are from</span>
-                <a href="https://icons8.com/" class="external">Icon8</a>
-              </div>
-            </div>
-            <div class="dtrow">
-              <div class="dtheading">Links</div>
-              <div class="dtcell">
-                <a href="https://github.com/RoyalBingBong/meView" class="external">
-                  <i class="fa fa-github fa-2x" aria-hidden="true"></i>
-                </a>,
-                <a href="https://twitter.com/royalbingbong" class="external">
-                  <i class="fa fa-twitter fa-2x" aria-hidden="true"></i>
-                </a>
-                <br> David K. (2017)
-              </div>
-            </div>
-          </div>
-        </div>
+    <div id="about" role="dialog" aria-modal="true" aria-label="About meView">
+      <img class="logo" src="assets/logo.png" alt="">
+      <div>
+        <h1>meView</h1>
+        <p data-i18n="about.text">A viewer for images, videos and comic book archives.</p>
+        <table>
+          <tr>
+            <td>meView</td>
+            <td id="app-version">v0.0.0</td>
+          </tr>
+          <tr>
+            <td>Electron</td>
+            <td id="electron">v0.0.0</td>
+          </tr>
+          <tr>
+            <td>Chromium</td>
+            <td id="chrome">v0.0.0</td>
+          </tr>
+          <tr>
+            <td>Node</td>
+            <td id="node">v0.0.0</td>
+          </tr>
+          <tr>
+            <td>7-Zip</td>
+            <td id="sevenzip">–</td>
+          </tr>
+        </table>
+        <p style="margin-top:12px">
+          <span data-i18n="Icons used in meView are from">Icons used in meView are from</span>
+          <a href="https://icons8.com/" class="external">Icons8</a> ·
+          <a href="https://github.com/RoyalBingBong/meView" class="external"><i class="fa fa-github" aria-hidden="true"></i> GitHub</a>
+        </p>
       </div>
     </div>
   </div>
+
   <script>
-    require("./js/meview.js");
+    document.body.classList.add(`platform-${process.platform}`)
+    require("./js/meview.js")
   </script>
 </body>
 

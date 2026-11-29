@@ -1,36 +1,15 @@
 export default class Viewport {
   constructor() {
-    this.viewport = document.getElementById("autoheight")
-    this.dropzonecontainer = document.getElementById("dropzonecontainer")
     this.main = document.getElementById("mainview")
-    this.body = document.body
   }
 
-  fullheight(full) {
-    if (full) {
-      console.log("full height")
-      this.viewport.classList.add("notoolbar")
-      this.dropzonecontainer.classList.add("notoolbar")
-    } else {
-      console.log("height minus toolbar")
-      this.viewport.classList.remove("notoolbar")
-      this.dropzonecontainer.classList.remove("notoolbar")
-    }
-  }
-
+  /** Shows/hides the video player controls */
   videoUI(enabled) {
-    if (enabled) {
-      this.main.classList.remove("novideoui")
-    } else {
-      this.main.classList.add("novideoui")
-    }
+    this.main.classList.toggle("novideoui", !enabled)
   }
 
+  /** Hides the mouse pointer over the picture while idle (fullscreen) */
   mouseCursor(enabled) {
-    if (enabled) {
-      document.body.style.cursor = "default"
-    } else {
-      document.body.style.cursor = "none"
-    }
+    this.main.style.cursor = enabled ? "" : "none"
   }
 }

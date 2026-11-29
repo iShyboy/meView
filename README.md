@@ -18,14 +18,19 @@ MeView is build on the [Electron](http://electron.atom.io/) framework and thus s
 # Features
 * Viewing of images and videos
 * Many supported filetypes. If Chrome can display it, so can meView (probably)
-* .zip/.cbz support
-  * e.g zipped albums from imgur
-  * Large zip-files may take a while to load
+* Comic book archives and normal archives: .cbz/.zip, .cbr/.rar (RAR4 and RAR5), .cb7/.7z, .cbt/.tar
+  * Folders inside archives are kept; big archives (several GB) open quickly
+  * Pages and videos you viewed stay in a memory cache (2 GB by default, see `Settings > Archives`), so going back is instant
+  * RAR, 7Z and TAR files are read with the bundled [7-Zip](https://www.7-zip.org/)
+* Thumbnail panel (toggle it with the button in the title bar or <kbd>T</kbd>), with collapsible folder sections or a tree view
+* Fit to window, zoom with <kbd>Ctrl</kbd> + <kbd>Num +</kbd> / <kbd>Num -</kbd> or <kbd>Ctrl</kbd> + mouse wheel (zooming never changes the interface size)
+* Honeyview-style shortcuts (<kbd>A</kbd>/<kbd>D</kbd> previous/next, <kbd>W</kbd>/<kbd>S</kbd> scroll, <kbd>Ctrl</kbd> + <kbd>A</kbd>/<kbd>D</kbd> previous/next archive or folder, ...); every shortcut can be changed in `Settings > Keyboard`
+* System, Light or Dark theme, using the system accent color
 * Recursive opening of a directory (_Warning_: can take a while to load a direcoty if it has a lot of files, zip files are ignored)
 * Video: play, pause, fast forward, rewind, autoplay, mute
 * Slideshow
 * Commandline arguments (see `meView --help` or `meView -h` to get a list of available options)
-* *Windows only*: Context menu entry for your Windows Explorer to easily open a folder in meView. Go to `File > Settings > OS` to install it.
+* *Windows only*: Context menu entry for your Windows Explorer to easily open a folder in meView. Go to `☰ > Settings > Context Menu` to install it.
 
 
 
@@ -36,6 +41,7 @@ MeView is build on the [Electron](http://electron.atom.io/) framework and thus s
    [![Winrar](app/assets/WinRAR-48.png)](https://icons8.com/web-app/13447/winrar)
    [![Winrar](app/assets/Folder-48.png)](https://icons8.com/web-app/12160/folder)
    [![Winrar](app/assets/Open%20Folder-48.png)](https://icons8.com/web-app/12775/open-folder)
+* [7-Zip](https://www.7-zip.org/) by Igor Pavlov (GNU LGPL, with the unRAR license restriction for RAR decoding), bundled to read RAR, 7Z and TAR archives
 * Ben from [Gladstone Digital](https://gladstone.digital/) for feature suggestions
 
 ___

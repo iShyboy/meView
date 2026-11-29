@@ -8,3 +8,5 @@ app/js
 *.asar
 testfiles/
 npm-debug.*
+vendor/
+.superpowers/

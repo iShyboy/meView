@@ -2,15 +2,10 @@ import { ipcRenderer } from "electron"
 const remote = require("@electron/remote")
 
 import { DirectoryTraverser } from "./modules/DirectoryTraverser.js"
-import ThemeManager from "./modules/ThemeManager.js"
 
 import { supportedArchivesFormats } from "../config.json"
 
 import Language from "./controllers/Language.js"
-
-remote.globalShortcut.unregisterAll()
-
-ThemeManager.initUserTheme()
 
 const lang = new Language()
 lang.update()

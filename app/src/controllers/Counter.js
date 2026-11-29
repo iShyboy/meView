@@ -58,9 +58,9 @@ export default class Counter extends EventEmitter {
       // console.log('counter', value, typeof value)
       // console.log('_current', this.current, typeof this.current)
       // console.log('max', this.max, typeof this.max)
-      if (value > 0 && value < this.max) {
+      if (value > 0 && value <= this.max) {
         this.emit("counter.change", value - 1)
-      } else {
+      } else if (value > this.max && this.max > 0) {
         this.emit("counter.change", this.max - 1)
       }
       this.update()

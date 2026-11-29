@@ -2,7 +2,7 @@
   "name": "meview",
   "description": "Image/Video viewer for typical web media formats. Also supports zip-archives.",
   "main": "app/js/main.js",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/iShyboy/meView"
@@ -20,11 +20,11 @@
     "babel": "npm run clean && babel -d app/js/ app/src/",
     "babel:w": "npm run clean && babel -w -d app/js/ app/src/",
     "babel:prod": "npm run clean && cross-env BABEL_ENV=production babel -d app/js app/src/",
-    "build:win": "npm run babel:prod && npm run clean:dist && electron-builder --win --x64 --arm64",
+    "build:win": "npm run babel:prod && npm run clean:dist && node scripts/fetch-7zip.js win32-x64 win32-arm64 && electron-builder --win --x64 --arm64 && electron-builder --win portable --x64 && electron-builder --win portable --arm64",
     "build:mac": "npm run babel:prod && npm run clean:dist && electron-builder --mac --x64 --arm64",
-    "build:linux": "npm run babel:prod && npm run clean:dist && electron-builder --linux --x64 --arm64",
-    "build:arm": "npm run babel:prod && npm run clean:dist && electron-builder --linux --arm64 && electron-builder --win --arm64",
-    "release": "npm run babel:prod && npm run clean:dist && electron-builder --win --x64 --arm64 && electron-builder --linux --arm64"
+    "build:linux": "npm run babel:prod && npm run clean:dist && node scripts/fetch-7zip.js linux-x64 linux-arm64 && electron-builder --linux --x64 --arm64",
+    "release": "npm run build:win && node scripts/fetch-7zip.js linux-x64 linux-arm64 && electron-builder --linux --x64 --arm64",
+    "fetch-7zip": "node scripts/fetch-7zip.js"
   },
   "keywords": [],
   "author": "David Koch <david-k@mail.de>",
