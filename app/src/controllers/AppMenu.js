@@ -1,418 +1,161 @@
 const remote = require("@electron/remote")
 const { Menu, MenuItem } = remote
 
+import Keymap from "../modules/Keymap.js"
 import Locale from "../modules/Locale.js"
 import UserSettings from "../modules/UserSettings.js"
-import Viewer from "../modules/Viewer.js"
-import Window from "../modules/Window.js"
 
 /**
- * Generates the application menu and submenus, and creates the
- * click handlers for every MenuItem, which are basically calls
- * to the controller.
- * 
- * @export
- * @class AppMenu
+ * The ☰ menu in the title bar.
+ *
+ * The shortcuts shown next to the items come from the Keyboard settings;
+ * they are only labels (meView handles the keys itself), so changing a
+ * shortcut never needs a restart.
  */
 export default class AppMenu {
-  constructor() {
-    this.slideshowstate = {
-      playing: false,
-      paused: false
+  /**
+   * @param {Object<string, Function>} actions action id -> function (same ids as Keymap)
+   * @param {() => {slideshow: {playing: boolean, paused: boolean}, sidepanel: boolean, opened: boolean}} getState
+   */
+  constructor(actions, getState) {
+    this.actions = actions
+    this.getState = getState
+  }
+
+  _item(label, action, extra = {}) {
+    let options = {
+      label: Locale.__(label),
+      click: () => this.run(action),
+      ...extra
     }
-    this.initMenu()
-  }
-
-  initMenu() {
-    this.menu = new Menu()
-    this.menu.append(this.buildFileMenu())
-    this.menu.append(this.buildViewMenu())
-    this.menu.append(this.buildSlideshowMenu())
-    this.menu.append(this.buildWindowMenu())
-    if (UserSettings.developerMode) {
-      this.menu.append(this.buildDeveloperMenu())
+    let accelerator = action ? Keymap.acceleratorFor(action) : undefined
+    if (accelerator) {
+      try {
+        return new MenuItem({ ...options, accelerator, registerAccelerator: false })
+      } catch (err) {
+        // a key Electron can't display: show the item without it
+      }
     }
-    this.menu.append(this.buildAboutMenu())
-    Menu.setApplicationMenu(this.menu)
+    return new MenuItem(options)
   }
 
-  reload() {
-    this.initMenu()
+  run(action) {
+    let fn = this.actions[action]
+    if (fn) {
+      fn()
+    }
   }
 
-  buildFileMenu() {
-    let filemenu = new Menu()
-    let item
-
-    // Open File
-    item = new MenuItem({
-      label: Locale.__("Open File"),
-      accelerator: "O",
-      click() {
-        Window.open()
-      }
-    })
-    filemenu.append(item)
-
-    // Open Folder
-    item = new MenuItem({
-      label: Locale.__("Open Folder"),
-      accelerator: "CommandOrControl+O",
-      click() {
-        Window.open(true)
-      }
-    })
-    filemenu.append(item)
-
-    // Open Folder Recursive
-    item = new MenuItem({
-      label: Locale.__("Open Folder Recursive"),
-      accelerator: "CommandOrControl+Shift+O",
-      click() {
-        Window.open(true, true)
-      }
-    })
-    filemenu.append(item)
-
-    filemenu.append(new MenuItem({ type: "separator" }))
-
-    // Open in File Browser
-    item = new MenuItem({
-      label: Locale.__("Show in File Browser"),
-      click() {
-        Window.showInFileBrowser()
-      }
-    })
-    filemenu.append(item)
-
-    // Open in default viewer
-    item = new MenuItem({
-      label: Locale.__("Show in Default Viewer"),
-      click() {
-        Window.openInDefaultViewer()
-      }
-    })
-    filemenu.append(item)
-
-    filemenu.append(new MenuItem({ type: "separator" }))
-
-    // Open meView settings
-    item = new MenuItem({
-      label: Locale.__("Settings"),
-      click() {
-        Window.openSettings()
-      }
-    })
-    filemenu.append(item)
-
-    filemenu.append(new MenuItem({ type: "separator" }))
-
-    // Close
-    item = new MenuItem({
-      label: Locale.__("Quit"),
-      accelerator: "Alt+Q",
-      role: "quit"
-    })
-    filemenu.append(item)
-
-    return new MenuItem({
-      label: Locale.__("File"),
-      submenu: filemenu
-    })
+  _submenu(label, items) {
+    let menu = new Menu()
+    items.forEach((i) => menu.append(i))
+    return new MenuItem({ label: Locale.__(label), submenu: menu })
   }
 
-  buildViewMenu() {
-    let viewmenu = new Menu()
-    let item
-
-    // Select Folder
-    item = new MenuItem({
-      label: Locale.__("Select Folder"),
-      accelerator: "Up",
-      click() {
-        if(Window.currentWindow.isFocused()) {
-          Window.showFolderSelector()
-        }
-      }
-    })
-    viewmenu.append(item)
-
-    viewmenu.append(new MenuItem({ type: "separator" }))
-
-    // Next image/video
-    item = new MenuItem({
-      label: Locale.__("Next"),
-      accelerator: "Right",
-      click() {
-        if(Window.currentWindow.isFocused()) {
-          Viewer.next()
-        }
-      }
-    })
-    viewmenu.append(item)
-
-    // Previous image/video
-    item = new MenuItem({
-      label: Locale.__("Previous"),
-      accelerator: "Left",
-      click() {
-        if(Window.currentWindow.isFocused()) {
-          Viewer.previous()
-        }
-      }
-    })
-    viewmenu.append(item)
-
-    // First image/video in current folder/zip
-    item = new MenuItem({
-      label: Locale.__("First"),
-      accelerator: "Home",
-      click() {
-        Viewer.first()
-      }
-    })
-    viewmenu.append(item)
-
-    // Last image/video in current folder/zip
-    item = new MenuItem({
-      label: Locale.__("Last"),
-      accelerator: "End",
-      click() {
-        Viewer.last()
-      }
-    })
-    viewmenu.append(item)
-
-    viewmenu.append(new MenuItem({ type: "separator" }))
-
-    item = new MenuItem({
-      label: Locale.__("Shuffle"),
-      accelerator: "S",
-      click() {
-        Viewer.shuffle()
-      }
-    })
-    viewmenu.append(item)
-
-    item = new MenuItem({
-      label: Locale.__("Random"),
-      accelerator: "R",
-      click() {
-        Viewer.random()
-      }
-    })
-    viewmenu.append(item)
-
-    viewmenu.append(new MenuItem({ type: "separator" }))
-
-    /**
-     * Video Playback controls:
-     */
-
-    // Play/Pause video
-    item = new MenuItem({
-      label: Locale.__("Play/Pause"),
-      accelerator: "Space",
-      click() {
-        Viewer.togglePlayPause()
-      }
-    })
-    viewmenu.append(item)
-
-    // Forward video
-    item = new MenuItem({
-      label: Locale.__("Forward"),
-      accelerator: "Shift+Right",
-      click() {
-        Viewer.forward()
-      }
-    })
-    viewmenu.append(item)
-
-    // Rewind video
-    item = new MenuItem({
-      label: Locale.__("Rewind"),
-      accelerator: "Shift+Left",
-      click() {
-        Viewer.rewind()
-      }
-    })
-    viewmenu.append(item)
-
-    return new MenuItem({
-      label: Locale.__("View"),
-      submenu: viewmenu
-    })
+  _separator() {
+    return new MenuItem({ type: "separator" })
   }
 
-  buildSlideshowMenu() {
-    let slideshowmenu = new Menu()
-    let start, pause, stop, shuffled
-    start = new MenuItem({
-      label: Locale.__("Start"),
-      enabled: !this.slideshowstate.playing,
-      click: () => {
-        Viewer.slideshowStart(null, UserSettings.slideshowShuffled).then(() => {
-          this.slideshowstate.playing = true
-          this.slideshowstate.paused = false
-          this.initMenu()
+  build() {
+    let state = this.getState()
+    let ss = state.slideshow
+    let menu = new Menu()
+    let opened = state.opened
+
+    ;[
+      this._item("Open File", "openFile"),
+      this._item("Open Folder", "openFolder"),
+      this._item("Open Folder Recursive", "openFolderRecursive"),
+      this._item("Select Folder", "selectFolder"),
+      this._separator(),
+      this._submenu("Navigate", [
+        this._item("Next Image", "next", { enabled: opened }),
+        this._item("Previous Image", "previous", { enabled: opened }),
+        this._item("First Image", "first", { enabled: opened }),
+        this._item("Last Image", "last", { enabled: opened }),
+        this._separator(),
+        this._item("Next Compressed File/Folder", "nextArchive", { enabled: opened }),
+        this._item("Previous Compressed File/Folder", "previousArchive", { enabled: opened }),
+        this._separator(),
+        this._item("Random Image", "random", { enabled: opened }),
+        this._item("Shuffle", "shuffle", { enabled: opened })
+      ]),
+      this._submenu("View", [
+        this._item("Zoom In", "zoomIn", { enabled: opened }),
+        this._item("Zoom Out", "zoomOut", { enabled: opened }),
+        this._item("Fit to Window", "zoomFit", { enabled: opened }),
+        this._item("Actual Size", "zoomActual", { enabled: opened }),
+        this._separator(),
+        this._item("Thumbnail Panel", "toggleSidepanel", { type: "checkbox", checked: state.sidepanel }),
+        this._item("Toggle Fullscreen", "toggleFullscreen")
+      ]),
+      this._submenu("Video", [
+        this._item("Play/Pause", "playPause"),
+        this._item("Forward", "forward"),
+        this._item("Rewind", "rewind")
+      ]),
+      this._submenu("Slideshow", [
+        new MenuItem({
+          label: Locale.__("Start"),
+          enabled: opened && !ss.playing,
+          click: () => this.run("slideshowStart")
+        }),
+        new MenuItem({
+          label: Locale.__(ss.playing && ss.paused ? "Continue" : "Pause"),
+          enabled: ss.playing,
+          click: () => this.run("slideshowPause")
+        }),
+        new MenuItem({
+          label: Locale.__("Stop"),
+          enabled: ss.playing,
+          click: () => this.run("slideshowStop")
+        }),
+        this._separator(),
+        new MenuItem({
+          label: Locale.__("Shuffle"),
+          type: "checkbox",
+          checked: UserSettings.slideshowShuffled,
+          click: (item) => {
+            UserSettings.slideshowShuffled = item.checked
+          }
         })
-      }
-    })
-    slideshowmenu.append(start)
+      ]),
+      this._separator(),
+      this._item("Show in File Browser", "showInFileBrowser", { enabled: opened }),
+      this._item("Show in Default Viewer", "openDefaultViewer", { enabled: opened }),
+      this._separator(),
+      this._item("Settings", "settings"),
+      this._submenu("Help", [
+        this._item("meView on github", "openRepository"),
+        this._item("Report a Bug", "openIssues"),
+        this._separator(),
+        this._item("About meView", "about")
+      ])
+    ].forEach((i) => menu.append(i))
 
-    pause = new MenuItem({
-      label:
-        this.slideshowstate.playing && this.slideshowstate.paused
-          ? "Continue"
-          : "Pause",
-      enabled: this.slideshowstate.playing,
-      click: () => {
-        this.slideshowstate.paused = !this.slideshowstate.paused
-        Viewer.slideshowTogglePlayPause()
-        this.initMenu()
-      }
-    })
-    slideshowmenu.append(pause)
-
-    stop = new MenuItem({
-      label: Locale.__("Stop"),
-      enabled: this.slideshowstate.playing,
-      click: () => {
-        this.slideshowstate.playing = false
-        this.slideshowstate.paused = false
-        Viewer.slideshowStop()
-        this.initMenu()
-      }
-    })
-    slideshowmenu.append(stop)
-
-    slideshowmenu.append(new MenuItem({ type: "separator" }))
-
-    shuffled = new MenuItem({
-      label: Locale.__("Shuffle"),
-      type: "checkbox",
-      checked: UserSettings.slideshowShuffled,
-      click(menuItem) {
-        UserSettings.slideshowShuffled = menuItem.checked
-      }
-    })
-    slideshowmenu.append(shuffled)
-
-    return new MenuItem({
-      label: Locale.__("Slideshow"),
-      submenu: slideshowmenu
-    })
+    if (UserSettings.developerMode) {
+      menu.append(
+        this._submenu("Developer", [
+          this._item("Reload", "reload"),
+          this._item("Open Appdata Folder", "openAppdata"),
+          this._item("Toggle Developer Tools", "devtools")
+        ])
+      )
+    }
+    menu.append(this._separator())
+    menu.append(this._item("Quit", "quit"))
+    return menu
   }
 
-  buildWindowMenu() {
-    let windowmenu = new Menu()
-    let item
-
-    // minimize
-    item = new MenuItem({
-      label: Locale.__("Minimize"),
-      accelerator: "CommandOrControl+M",
-      role: "minimize"
-    })
-    windowmenu.append(item)
-
-    // Toggle fullscreen
-    item = new MenuItem({
-      label: Locale.__("Toggle Fullscreen"),
-      accelerator: "F11",
-      click() {
-        Window.setFullscreen(!Window.fullscreen)
-      }
-    })
-    windowmenu.append(item)
-
-    // Close app
-    item = new MenuItem({
-      label: Locale.__("Close"),
-      accelerator: "CommandOrControl+W",
-      role: "close"
-    })
-    windowmenu.append(item)
-
-    return new MenuItem({
-      label: Locale.__("Window"),
-      role: "window",
-      submenu: windowmenu
-    })
+  popup(x, y) {
+    let menu = this.build()
+    menu.popup({ window: remote.getCurrentWindow(), x, y })
   }
 
-  buildAboutMenu() {
-    let aboutmenu = new Menu()
-    let item
-
-    item = new MenuItem({
-      label: Locale.__("meView on github"),
-      click() {
-        Window.openRepository()
-      }
-    })
-    aboutmenu.append(item)
-
-    item = new MenuItem({
-      label: Locale.__("Report a Bug"),
-      click() {
-        Window.openRepositoryIssues()
-      }
-    })
-    aboutmenu.append(item)
-
-    aboutmenu.append(new MenuItem({ type: "separator" }))
-
-    item = new MenuItem({
-      label: Locale.__("meView"),
-      click() {
-        Window.showAbout()
-      }
-    })
-    aboutmenu.append(item)
-
-    return new MenuItem({
-      label: Locale.__("About"),
-      role: "about",
-      submenu: aboutmenu
-    })
-  }
-
-  buildDeveloperMenu() {
-    let devmenu = new Menu()
-    let item
-    item = new MenuItem({
-      label: Locale.__("Reload"),
-      accelerator: "CommandOrControl+R",
-      role: "reload"
-    })
-    devmenu.append(item)
-
-    item = new MenuItem({
-      label: Locale.__("Open Appdata Folder"),
-      click(menuItem, browserWindow) {
-        if (browserWindow) {
-          Window.openAppdata()
-        }
-      }
-    })
-    devmenu.append(item)
-
-    item = new MenuItem({
-      label: Locale.__("Toggle Developer Tools"),
-      accelerator: "F12",
-      click(menuItem, browserWindow) {
-        if (browserWindow) {
-          browserWindow.webContents.toggleDevTools()
-        }
-      }
-    })
-    devmenu.append(item)
-
-    return new MenuItem({
-      label: Locale.__("Developer"),
-      submenu: devmenu
-    })
+  /** macOS keeps a menu in the top bar; elsewhere the window has none */
+  reload() {
+    if (process.platform === "darwin") {
+      Menu.setApplicationMenu(this.build())
+    }
   }
 }

@@ -1,109 +1,108 @@
 import { EventEmitter } from "events"
+import { pathToFileURL } from "url"
+import { posix } from "path"
 
 import UserSettings from "./UserSettings.js"
 
+/**
+ * One image or video, either a file on disk or an entry inside an archive.
+ *
+ * `name` is the path relative to the opened folder/archive ("Vol 1/001.jpg"),
+ * `dir` its folder part ("Vol 1", or "" at the top level).
+ */
 export default class MediaFile extends EventEmitter {
-  constructor(name, fullpath, mimetype) {
+  constructor({ name, path = null, mimetype, archiveId = null, size = 0 }) {
     super()
-    this.name = name
-    this.path = fullpath
-    this.mimetype = mimetype
+    this.name = name.replace(/\\/g, "/")
+    this.path = path
+    this.mimetype = mimetype || "application/octet-stream"
+    this.archiveId = archiveId
+    this.size = size
     this.loaded = false
-    this._element
+    this.failed = false
+    this._element = null
+    let dir = posix.dirname(this.name)
+    this.dir = dir === "." ? "" : dir
+    this.basename = posix.basename(this.name)
+  }
+
+  get inArchive() {
+    return this.archiveId !== null
+  }
+
+  /** URL the viewer loads */
+  get url() {
+    if (this.inArchive) {
+      return `meview://archive/${this.archiveId}/${encodeURIComponent(this.name)}`
+    }
+    return pathToFileURL(this.path).href
   }
 
   /**
-   * Is the MediaFile a video?
-   *
-   * @returns {boolean} Is video
-   *
-   * @memberOf MediaFile
+   * URL for thumbnails: goes through meview:// (CORS-enabled, so frames can be
+   * drawn into a canvas) and doesn't push the pages you read out of the cache.
    */
+  thumbUrl({ ifCached = false } = {}) {
+    if (this.inArchive) {
+      return `${this.url}?thumb=1${ifCached ? "&ifcached=1" : ""}`
+    }
+    return `meview://file/${encodeURIComponent(this.path)}`
+  }
+
   isVideo() {
     return this.mimetype.startsWith("video")
   }
 
-  get duration() {
-    if (this.isVideo()) {
-      return this._element.duration
-    }
-  }
-
-  /**
-   * Is the MediaFile an image?
-   *
-   * @returns {boolean} Is image
-   *
-   * @memberOf MediaFile
-   */
   isImage() {
     return this.mimetype.startsWith("image")
   }
 
-  /**
-   * Starts playback, if it is a video
-   *
-   * @memberOf MediaFile
-   */
+  get duration() {
+    if (this.isVideo() && this._element) {
+      return this._element.duration
+    }
+    return 0
+  }
+
   play() {
-    // console.log('play:', this.name)
     if (this.isVideo() && this._element) {
-      this._element.play()
+      let p = this._element.play()
+      if (p && p.catch) {
+        // "interrupted by pause()" when switching files fast: harmless
+        p.catch(() => {})
+      }
     }
   }
 
-  /**
-   * Stops playback, if it is a video
-   *
-   * @memberOf MediaFile
-   */
   stop() {
-    // stop = pause and reset to beginning of video
     if (this.isVideo() && this._element) {
       this._element.pause()
-      this._element.currentTime = 0
+      try {
+        this._element.currentTime = 0
+      } catch (err) {
+        // not seekable yet
+      }
     }
   }
 
-  /**
-   * Pauses playback, if it is a video
-   *
-   * @memberOf MediaFile
-   */
   pause() {
-    // console.log('pause:', this.name)
     if (this.isVideo() && this._element) {
       this._element.pause()
     }
   }
 
-  /**
-   * Forwards playback on the video 'len' seconds
-   *
-   * @param {number} len Number of seconds to forward the video
-   *
-   * @memberOf MediaFile
-   */
   forward(len) {
-    this._element.currentTime += len
+    if (this.isVideo() && this._element) {
+      this._element.currentTime += len
+    }
   }
 
-  /**
-   * Rewinds playback on the video 'len' seconds
-   *
-   * @param {number} len Number of seconds to rewind the video
-   *
-   * @memberOf MediaFile
-   */
   rewind(len) {
-    this._element.currentTime -= len
+    if (this.isVideo() && this._element) {
+      this._element.currentTime = Math.max(0, this._element.currentTime - len)
+    }
   }
 
-  /**
-   * Starts or pause the playback
-   *
-   * @memberOf MediaFile
-   */
   togglePlayPause() {
     if (this.isVideo() && this._element) {
       if (this._element.paused) {
@@ -120,52 +119,94 @@ export default class MediaFile extends EventEmitter {
     }
   }
 
+  /** Natural size of the picture (0 until loaded) */
+  get naturalSize() {
+    let el = this._element
+    if (!el) {
+      return { width: 0, height: 0 }
+    }
+    if (this.isVideo()) {
+      return { width: el.videoWidth || 0, height: el.videoHeight || 0 }
+    }
+    return { width: el.naturalWidth || 0, height: el.naturalHeight || 0 }
+  }
+
+  get ready() {
+    let { width, height } = this.naturalSize
+    return width > 0 && height > 0
+  }
+
   get element() {
     if (!this._element) {
       if (this.isImage()) {
-        this._element = new Image()
-      } else if (this.isVideo()) {
-        this._element = document.createElement("video")
-        applyVideoSettings(this._element)
-        this._element.onended = () => {
-          // console.log('ended video')
-          this.emit("ended")
+        let img = new Image()
+        img.decoding = "async"
+        img.draggable = false
+        img.onload = () => this.emit("load")
+        img.onerror = () => {
+          this.failed = true
+          this.emit("error")
         }
-        // this.element.onpause = () => {
-        //   console.log('onpause', this.name)
-        // }
-        // this.element.onplaying = () => {
-        //   console.log('onplaying', this.name)
-        // }
+        this._element = img
+      } else if (this.isVideo()) {
+        let video = document.createElement("video")
+        applyVideoSettings(video)
+        video.preload = "auto"
+        video.onended = () => this.emit("ended")
+        video.onloadedmetadata = () => this.emit("load")
+        video.onerror = () => {
+          this.failed = true
+          this.emit("error")
+        }
+        this._element = video
       } else {
-        return errorElement(this.filename)
+        this._element = errorElement(this.name)
+        return this._element
       }
-      this._element.src = this.path
+      this.failed = false
+      this._element.src = this.url
       this.loaded = true
     }
     return this._element
   }
-}
 
-function errorElement(filename) {
-  let elem = document.createElement("p")
-  elem.innerHTML = `"${filename}" could not be displayed`
-  elem.className = "errorElement"
-  return elem
-}
-
-function applyVideoSettings(videoelement) {
-  let videosettings = UserSettings.video
-  // console.log('videosettings ', videosettings)
-  videoelement = applySettings(videoelement, videosettings)
-  // disable autoplay so we can preload files that might have auto
-  videoelement.autoplay = false
-  return videoelement
-}
-
-function applySettings(elem, setting) {
-  for (let key in setting) {
-    elem[key] = setting[key]
+  /** Frees the decoded picture/video; it is loaded again when needed. */
+  unload() {
+    let el = this._element
+    if (!el) {
+      return
+    }
+    if (el.parentNode) {
+      // still on screen
+      return
+    }
+    if (this.isVideo()) {
+      el.pause()
+      el.removeAttribute("src")
+      el.load()
+    } else if (this.isImage()) {
+      el.onload = el.onerror = null
+      el.removeAttribute("src")
+    }
+    this._element = null
+    this.loaded = false
   }
+}
+
+function errorElement(name) {
+  let elem = document.createElement("div")
+  elem.className = "message"
+  elem.textContent = `"${name}" could not be displayed`
   return elem
+}
+
+function applyVideoSettings(video) {
+  let settings = UserSettings.video || {}
+  video.loop = !!settings.loop
+  video.muted = !!settings.muted
+  // never autoplay while preloading; the viewer starts the current video
+  video.autoplay = false
+  video.controls = true
+  video.playsInline = true
+  return video
 }

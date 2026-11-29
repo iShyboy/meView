@@ -6,7 +6,7 @@
       "muted": true,
       "skipInterval": 5
     },
-    "UI":{
+    "UI": {
       "statusbar": {
         "enabled": true,
         "autohide": true
@@ -17,6 +17,12 @@
       },
       "menubar": {
         "autohide": true
+      },
+      "colorTheme": "system",
+      "sidepanel": {
+        "open": true,
+        "view": "sections",
+        "hideInFullscreen": true
       }
     },
     "display": "fit-to-window",
@@ -24,30 +30,114 @@
     "closeWithESC": true,
     "slideshow": {
       "interval": 7,
-      "shuffled": false
+      "shuffled": false,
+      "videofull": false,
+      "videoloop": false,
+      "startfullscreen": false
     },
-    "folderendbehaviour": "openselectfolder"
+    "folderendbehaviour": "openselectfolder",
+    "archive": {
+      "cacheSizeMB": 2048
+    },
+    "viewer": {
+      "enlargeSmall": true,
+      "resetZoom": true
+    }
   },
   "languages": {
     "en": "English",
     "de": "Deutsch"
   },
-  "PRELOADRANGE": 1,
+  "PRELOADRANGE": 2,
   "supportedMIMETypes": [
     "video/ogg",
     "video/webm",
     "video/mp4",
     "video/quicktime"
   ],
-  "fileFilter":[
-    {"name": "Mediafiles", "extensions": ["jpg", "jpeg", "png", "gif", "bmp", "webm", "mp4"]},
-    {"name": "Archives", "extensions": ["zip", "cbz"]},
-    {"name": "All Types", "extensions": ["*"]}
+  "fileFilter": [
+    {
+      "name": "Images, videos and comics",
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "bmp",
+        "webp",
+        "avif",
+        "svg",
+        "webm",
+        "mp4",
+        "mov",
+        "zip",
+        "cbz",
+        "rar",
+        "cbr",
+        "7z",
+        "cb7",
+        "tar",
+        "cbt"
+      ]
+    },
+    {
+      "name": "Comic book archives",
+      "extensions": [
+        "cbz",
+        "cbr",
+        "cb7",
+        "cbt",
+        "zip",
+        "rar",
+        "7z",
+        "tar"
+      ]
+    },
+    {
+      "name": "Mediafiles",
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "bmp",
+        "webp",
+        "avif",
+        "svg",
+        "webm",
+        "mp4",
+        "mov"
+      ]
+    },
+    {
+      "name": "All Types",
+      "extensions": [
+        "*"
+      ]
+    }
   ],
   "supportedArchivesFormats": [
-    "zip", "cbz"
+    "zip",
+    "cbz",
+    "rar",
+    "cbr",
+    "7z",
+    "cb7",
+    "tar",
+    "cbt"
   ],
   "supportedMediaTypes": [
-    "jpg", "jpeg", "png", "gif", "bmp", "webp", "tiff", "svg", "webm", "mp4", "mov"
+    "jpg",
+    "jpeg",
+    "png",
+    "gif",
+    "bmp",
+    "webp",
+    "avif",
+    "tiff",
+    "svg",
+    "webm",
+    "mp4",
+    "mov"
   ]
 }

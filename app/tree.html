@@ -5,8 +5,11 @@
   <meta charset="utf-8">
   <title>Select Directory</title>
   <link rel="stylesheet" href="css/dirselector.css">
-  <!-- <link rel="stylesheet" href="css/theme/dark.css"> -->
-  <link rel="stylesheet" id="csstheme" href="css/theme/light.css">
+  <script>
+    try {
+      document.documentElement.dataset.theme = require("@electron/remote").nativeTheme.shouldUseDarkColors ? "dark" : "light"
+    } catch (err) {}
+  </script>
 </head>
 
 <body class="folderbrowser">

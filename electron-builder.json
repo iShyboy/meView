@@ -27,11 +27,20 @@
   "win": {
     "target": [
       "nsis",
-      "portable",
       "zip"
     ],
     "icon": "app/assets/icon.ico",
-    "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    "artifactName": "${productName}-${version}-win-${arch}.${ext}",
+    "extraResources": [
+      {
+        "from": "vendor/7zip/win32-${arch}",
+        "to": "7zip",
+        "filter": [
+          "**/*",
+          "!.version"
+        ]
+      }
+    ]
   },
   "nsis": {
     "artifactName": "${productName}-setup-${version}.${ext}"
@@ -45,7 +54,17 @@
     "category": "Graphics",
     "icon": "app/assets/linux.iconset",
     "artifactName": "${productName}-${version}-linux-${arch}.${ext}",
-    "maintainer": "David Koch <david-k@mail.de>"
+    "maintainer": "David Koch <david-k@mail.de>",
+    "extraResources": [
+      {
+        "from": "vendor/7zip/linux-${arch}",
+        "to": "7zip",
+        "filter": [
+          "**/*",
+          "!.version"
+        ]
+      }
+    ]
   },
   "portable": {
     "artifactName": "${productName}-${version}-win-${arch}-portable.${ext}"

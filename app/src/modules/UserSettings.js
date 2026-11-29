@@ -18,6 +18,16 @@ class UserSettings extends EventEmitter {
     return instance
   }
 
+  /** Generic access, used by the settings dialog. Emits "change" (key, value). */
+  get(key) {
+    return settings.getSync(key)
+  }
+
+  set(key, value) {
+    settings.setSync(key, value)
+    this.emit("change", key, value)
+  }
+
   get version() {
     return settings.getSync("version")
   }
@@ -95,8 +105,16 @@ class UserSettings extends EventEmitter {
     settings.setSync("video.autoplay", autoplay)
   }
 
+  get videoSkipInterval() {
+    return settings.getSync("video.skipInterval") || 5
+  }
+
+  set videoSkipInterval(interval) {
+    settings.setSync("video.skipInterval", interval)
+  }
+
   get slideshowInterval() {
-    return settings.getSync("slideshow.interval")
+    return settings.getSync("slideshow.interval") || 7
   }
 
   set slideshowInterval(interval) {
@@ -104,15 +122,15 @@ class UserSettings extends EventEmitter {
   }
 
   get slideshowShuffled() {
-    return settings.getSync("slideshow.shuffle")
+    return !!settings.getSync("slideshow.shuffled")
   }
 
   set slideshowShuffled(shuffle) {
-    settings.setSync("slideshow.shuffle", shuffle)
+    settings.setSync("slideshow.shuffled", shuffle)
   }
 
   get slideshowVideoLoop() {
-    return settings.getSync("slideshow.videoloop")
+    return !!settings.getSync("slideshow.videoloop")
   }
 
   set slideshowVideoLoop(loop) {
@@ -120,7 +138,7 @@ class UserSettings extends EventEmitter {
   }
 
   get slideshowVideoFull() {
-    return settings.getSync("slideshow.videofull")
+    return !!settings.getSync("slideshow.videofull")
   }
 
   set slideshowVideoFull(full) {
@@ -128,11 +146,11 @@ class UserSettings extends EventEmitter {
   }
 
   get slideshowStartFullscreen() {
-    return settings.getSync("slideshow.startfullscreen")
+    return !!settings.getSync("slideshow.startfullscreen")
   }
 
-  set slideshowStartFullscreen(fullscree) {
-    settings.setSync("slideshow.startfullscreen", fullscree)
+  set slideshowStartFullscreen(fullscreen) {
+    settings.setSync("slideshow.startfullscreen", fullscreen)
   }
 
   get reopenLastFile() {
@@ -147,7 +165,7 @@ class UserSettings extends EventEmitter {
   }
 
   get lastFile() {
-    return settings.getSync("lastfile")
+    return settings.getSync("lastFile")
   }
 
   set lastFile(file) {
@@ -159,68 +177,74 @@ class UserSettings extends EventEmitter {
   }
 
   set windowsContextMenuInstalled(installed) {
-    return settings.setSync("windowsContextMenuInstalled", installed)
-  }
-
-  get videoSkipInterval() {
-    return settings.getSync("video.skipInterval")
-  }
-
-  set videoSkipInterval(interval) {
-    settings.setSync("video.skipInterval", interval)
-    this.emit("playbackui")
+    settings.setSync("windowsContextMenuInstalled", installed)
   }
 
   get playbackUIEnabled() {
     return settings.getSync("UI.playback.enabled")
   }
 
-  set playbackUIEnabled(enabled) {
-    settings.setSync("UI.playback.enabled", enabled)
-    this.emit("playbackui", enabled)
-  }
-
   get playbackUIAutohide() {
     return settings.getSync("UI.playback.autohide")
-  }
-
-  set playbackUIAutohide(autohide) {
-    settings.setSync("UI.playback.autohide", autohide)
   }
 
   get playbackUIIdle() {
     return settings.getSync("UI.playback.idle")
   }
 
-  set playbackUIIdle(hideinidle) {
-    settings.setSync("UI.playback.idle", hideinidle)
-  }
-
   get statusbarEnabled() {
     return settings.getSync("UI.statusbar.enabled")
-  }
-
-  set statusbarEnabled(enabled) {
-    settings.setSync("UI.statusbar.enabled", enabled)
-    this.emit("statusbar")
   }
 
   get statusbarAutohide() {
     return settings.getSync("UI.statusbar.autohide")
   }
 
-  set statusbarAutohide(autohide) {
-    settings.setSync("UI.statusbar.autohide", autohide)
-    this.emit("statusbar")
-  }
-
-  get menubarAutohide() {
+  /** "menubar" is now the title bar (the menu lives in it) */
+  get titlebarAutohide() {
     return settings.getSync("UI.menubar.autohide")
   }
 
-  set menubarAutohide(autohide) {
-    settings.setSync("UI.menubar.autohide", autohide)
-    this.emit("menubar")
+  get colorTheme() {
+    let mode = settings.getSync("UI.colorTheme")
+    return ["system", "light", "dark"].includes(mode) ? mode : "system"
+  }
+
+  get sidepanelOpen() {
+    return settings.getSync("UI.sidepanel.open") !== false
+  }
+
+  set sidepanelOpen(open) {
+    this.set("UI.sidepanel.open", !!open)
+  }
+
+  get sidepanelView() {
+    return settings.getSync("UI.sidepanel.view") === "tree" ? "tree" : "sections"
+  }
+
+  get sidepanelHideInFullscreen() {
+    return settings.getSync("UI.sidepanel.hideInFullscreen") !== false
+  }
+
+  get cacheSizeMB() {
+    let mb = parseInt(settings.getSync("archive.cacheSizeMB"), 10)
+    return Number.isFinite(mb) && mb > 0 ? mb : 2048
+  }
+
+  get enlargeSmall() {
+    return settings.getSync("viewer.enlargeSmall") !== false
+  }
+
+  get resetZoom() {
+    return settings.getSync("viewer.resetZoom") !== false
+  }
+
+  get keyboardBindings() {
+    return settings.getSync("keyboard.bindings")
+  }
+
+  set keyboardBindings(bindings) {
+    this.set("keyboard.bindings", bindings)
   }
 
   get locale() {
@@ -231,32 +255,17 @@ class UserSettings extends EventEmitter {
     settings.setSync("locale", locale)
   }
 
-  get updateReminder() {
-    return settings.getSync("updatereminder")
-  }
-
-  set updateReminder(enabled) {
-    settings.setSync("updatereminder", enabled)
-  }
-
-  resetToDefault() {
-    settings.resetToDefaultsSync()
-  }
-
-  get theme() {
-    return settings.getSync("UI.theme")
-  }
-
-  set theme(theme) {
-    settings.setSync("UI.theme", theme)
-  }
-
   get folderEndBehaviour() {
-    return settings.getSync("folderendbehaviour")
+    let b = settings.getSync("folderendbehaviour")
+    return ["openselectfolder", "loopfolder", "nextfolder", "donothing"].includes(b) ? b : "openselectfolder"
   }
 
   set folderEndBehaviour(behaviour) {
     settings.setSync("folderendbehaviour", behaviour)
+  }
+
+  resetToDefault() {
+    settings.resetToDefaultsSync()
   }
 }
 
