@@ -47,7 +47,8 @@
   },
   "languages": {
     "en": "English",
-    "de": "Deutsch"
+    "de": "Deutsch",
+    "pt-BR": "Português (Brasil)"
   },
   "PRELOADRANGE": 2,
   "supportedMIMETypes": [
