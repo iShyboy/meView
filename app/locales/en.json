@@ -128,7 +128,9 @@
 		"theme": "System follows the light/dark mode and the accent color of your computer.",
 		"windowsonly": "Only available on Windows.",
 		"zoom": "Zooming only changes the picture, never the size of the interface. Ctrl + mouse wheel zooms where the mouse is; drag a zoomed picture to move it.",
-		"viewmode": "Fit width suits comics: tall pages fill the width and scroll with W/S or the mouse wheel."
+		"viewmode": "Fit width suits comics: tall pages fill the width and scroll with W/S or the mouse wheel.",
+		"mouse": "Choose what each mouse button and the wheel do over the picture. They can run the same actions as the keyboard shortcuts.",
+		"scrollfirst": "In Fit Width or when zoomed in, the wheel scrolls the page and only turns it after you reach the top or bottom."
 	},
 	"kb": {
 		"conflict": "%s is used for: %s. Choose which one it runs:"
@@ -205,5 +207,19 @@
 	"Fit Width": "Fit Width",
 	"Fit Height": "Fit Height",
 	"Original Size": "Original Size",
-	"Default view": "Default view"
+	"Default view": "Default view",
+	"Mouse": "Mouse",
+	"Left button": "Left button",
+	"Left button double-click": "Left button double-click",
+	"Turn page when the left or right side of the picture is clicked": "Turn page when the left or right side of the picture is clicked",
+	"Middle button": "Middle button",
+	"Right button": "Right button",
+	"Back button (X1)": "Back button (X1)",
+	"Forward button (X2)": "Forward button (X2)",
+	"Mouse wheel up": "Mouse wheel up",
+	"Mouse wheel down": "Mouse wheel down",
+	"Show Menu": "Show Menu",
+	"Scroll a picture bigger than the window before turning the page": "Scroll a picture bigger than the window before turning the page",
+	"Ctrl + mouse wheel": "Ctrl + mouse wheel",
+	"Restore default mouse actions": "Restore default mouse actions"
 }

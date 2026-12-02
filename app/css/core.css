@@ -1215,3 +1215,19 @@ video::-webkit-media-controls-panel {
 .kb-table .kb-remove:has(.fa-undo):hover {
   color: var(--accent);
 }
+
+/* Settings > Mouse: action list next to the switch, greyed while switched off */
+.sd-row .control select.mouse-action {
+  min-width: 200px;
+  margin-right: 6px;
+}
+
+.sd-row .control select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* groups without a title still get some space between them */
+.sd-group + .sd-group {
+  margin-top: 14px;
+}

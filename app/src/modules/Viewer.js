@@ -20,7 +20,6 @@ import UserSettings from "./UserSettings.js"
  *   "slideshow"   ()                                  slideshow started/paused/stopped
  *   "selectfolder" ()                                 end of the list, behaviour "open Select Folder"
  *   "fullscreen"  (state)                             the slideshow wants fullscreen
- *   "dblclick"    ()
  */
 class Viewer extends EventEmitter {
   constructor() {
@@ -39,7 +38,6 @@ class Viewer extends EventEmitter {
     this.dropzone.on("drop", (filepath, recursive) => this.open(filepath, recursive))
     this.counter.on("counter.change", (idx) => this.goto(idx))
     this.sidepanel.on("select", (idx) => this.goto(idx))
-    this.view.on("dblclick", () => this.emit("dblclick"))
     this._initMediaListListeners()
   }
 

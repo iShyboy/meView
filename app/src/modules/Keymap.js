@@ -48,6 +48,7 @@ export const ACTIONS = [
   { id: "showInFileBrowser", label: "Show in File Browser", group: "File" },
   { id: "openDefaultViewer", label: "Show in Default Viewer", group: "File" },
   { id: "settings", label: "Settings", group: "File" },
+  { id: "menu", label: "Show Menu", group: "Window" },
   { id: "minimize", label: "Minimize", group: "Window" },
   { id: "closeWindow", label: "Close", group: "Window" },
   { id: "quit", label: "Quit", group: "Window" }
